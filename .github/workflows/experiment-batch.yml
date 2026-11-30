@@ -46,7 +46,7 @@ jobs:
           java -cp "$RUNNER_TEMP/import-classes" Test
   capacitor-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: experiments/capacitor/cap-001-ci
@@ -124,4 +124,32 @@ jobs:
           name: capacitor-smoke-apk
           path: experiments/capacitor/cap-001-ci/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
+      - name: Enable hardware acceleration for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Prepare independent native probe overlay
+        run: |
+          "$RUNNER_TEMP/pdf-oracle/bin/python" prepare-native-probes.py
+      - name: Android API 35 native probes
+        uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash experiments/capacitor/cap-001-ci/run-native-probes.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-native-probe-evidence
+          path: |
+            experiments/capacitor/cap-001-ci/evidence/native/
+            experiments/capacitor/cap-001-ci/android/app/build/outputs/androidTest-results/
+            experiments/capacitor/cap-001-ci/android/app/build/reports/androidTests/
+          if-no-files-found: ignore
           retention-days: 7

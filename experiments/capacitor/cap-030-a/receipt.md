@@ -1,0 +1,2 @@
+# CAP-030-A — Android image intake
+Status: PREPARED, hosted SDK/emulator NOT_RUN. Real ContentResolver and ImageDecoder with app-owned FileProvider fixture, PNG, EXIF rotated JPEG, downsample, invalid URI, link-only, oversized, cancellation. Only one decoded bitmap, no persistence. Cross-app grants, cold/warm Activity delivery, normalization/aggregate memory and actual Pinterest remain open. No production adoption.

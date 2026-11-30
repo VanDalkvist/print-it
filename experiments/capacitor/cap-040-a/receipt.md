@@ -1,0 +1,2 @@
+# CAP-040-A — Android exact print boundary
+Status: PREPARED, hosted SDK/emulator NOT_RUN. Debug-only adapter consumes fixed archived calibration PDF and known occupied bounds. Real PFD and PdfRenderer, A4 checks, cancellation and repeated writes; system Save as PDF via UIAutomator then independent PDF oracle. System UI selectors and actual callback behavior require emulator evidence. No production bridge or physical print.
