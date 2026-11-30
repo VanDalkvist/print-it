@@ -1,0 +1,13 @@
+# Project lessons
+## 2026-11-30 — SDK bootstrap before compile
+- Context: initial APK build.
+- Symptom: sdkmanager command not found (exit 127).
+- Cause: runner SDK tool not available on PATH.
+- Use next time: explicitly provision SDK and verify platform jar; check real new run on current SHA before further claims.
+- Evidence: docs/verification.md, run 46398387647.
+## 2026-11-30 — physical page is the product contract
+- Context: initial one-image fit flow and approved sheet-editor experiment.
+- Symptom: prototype choice stalled until physical size and free area were represented.
+- Cause: initial job scope omitted page composition.
+- Use next time: preserve mm-based geometry across preview and PDF; verify asymmetric margins, PDF bounds and measured paper size. Run native design gate before promoting the prototype.
+- Evidence: experiments/design-002/README.md; docs/architecture.md.
