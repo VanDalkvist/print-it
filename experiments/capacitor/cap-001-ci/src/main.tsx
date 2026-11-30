@@ -25,7 +25,7 @@ function App(){
  return <main className="min-h-screen bg-ground text-ink font-sans p-scene">
   <h1>Print It · проверка runtime</h1>
   <p>Эксперимент с синтетическим A4.</p>
-  <ActionButton variant="prominent" size="lg" actionState={state} onClick={()=>void save()}>{native?'Сформировать PDF':'Сохранить тестовый PDF'}</ActionButton>
+  <ActionButton variant="prominent" size="md" actionState={state} onClick={()=>void save()}>{native?'Сформировать PDF':'Сохранить тестовый PDF'}</ActionButton>
   <p role="status">{message}</p>
  </main>;
 }
