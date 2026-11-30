@@ -13,7 +13,8 @@ for directory in (java, tests, assets, debug / "res/xml"):
     directory.mkdir(parents=True, exist_ok=True)
 for exp, sources in (("cap-040-a", ["ExactPrintAdapter.java", "ProbeActivity.java"]),
                      ("cap-030-a", ["ImageIntake.java", "ProbeFileProvider.java"]),
-                     ("cap-000-b", ["CalibrationPrintPlugin.java"])):
+                     ("cap-000-b", ["CalibrationPrintPlugin.java"]),
+                     ("cap-000-c", ["ImageImportPlugin.java"])):
     for source in sources:
         shutil.copyfile(root.parent / exp / source, java / source)
 for exp, source in (("cap-040-a", "PrintProbeTest.java"), ("cap-030-a", "ImageProbeTest.java")):
@@ -52,6 +53,7 @@ assert source.count("public class MainActivity extends BridgeActivity {}") == 1
 activity.write_text(source.replace("public class MainActivity extends BridgeActivity {}", """public class MainActivity extends BridgeActivity {
     @Override protected void onCreate(android.os.Bundle state) {
         registerPlugin(app.printit.smoke.probe.CalibrationPrintPlugin.class);
+        registerPlugin(app.printit.smoke.probe.ImageImportPlugin.class);
         super.onCreate(state);
     }
 }"""))

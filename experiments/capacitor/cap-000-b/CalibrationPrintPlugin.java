@@ -12,7 +12,7 @@ import java.io.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Debug-only fixed calibration experiment; no external source or production print claim. */
+/** Debug candidate: one print gateway, shared calibration and editor dialog lifecycle. */
 @CapacitorPlugin(name="CalibrationPrint")
 public final class CalibrationPrintPlugin extends Plugin {
     private static final int LIMIT=64*1024;
@@ -22,28 +22,40 @@ public final class CalibrationPrintPlugin extends Plugin {
 
     @PluginMethod
     public void open(PluginCall call) {
+        decodeAndOpen(call,new ExactPrintAdapter.Bounds(20,30,170,190),LIMIT,true);
+    }
+    @PluginMethod public void openDocument(PluginCall call) {
+        JSObject bounds=call.getObject("bounds");
+        if(bounds==null){call.reject("Missing occupied area");return;}
+        try{
+            decodeAndOpen(call,new ExactPrintAdapter.Bounds(bounds.optDouble("left"),bounds.optDouble("top"),bounds.optDouble("right"),bounds.optDouble("bottom")),PdfCopy.LIMIT,false);
+        }catch(IllegalArgumentException e){call.reject("Invalid occupied area");}
+    }
+    private void decodeAndOpen(PluginCall call,ExactPrintAdapter.Bounds bounds,int max,boolean calibration) {
         String encoded=call.getString("pdfBase64");
-        if(encoded==null||encoded.isEmpty()||encoded.length()>4*((LIMIT+2)/3)) {
+        if(encoded==null||encoded.isEmpty()||encoded.length()>4*((max+2)/3)) {
             call.reject("Invalid calibration PDF size");return;
         }
         final byte[] pdf;
         try { pdf=Base64.decode(encoded,Base64.NO_WRAP); }
         catch(IllegalArgumentException e){call.reject("Invalid calibration PDF encoding");return;}
-        if(pdf.length==0||pdf.length>LIMIT){call.reject("Invalid calibration PDF size");return;}
-        getActivity().runOnUiThread(()->openOnUi(call,pdf));
+        if(pdf.length==0||pdf.length>max){call.reject("Invalid calibration PDF size");return;}
+        if(getActivity()==null){call.reject("Activity unavailable");return;}
+        getActivity().runOnUiThread(()->openOnUi(call,pdf,bounds,calibration));
     }
-    private void openOnUi(PluginCall call,byte[] pdf) {
+    private void openOnUi(PluginCall call,byte[] pdf,ExactPrintAdapter.Bounds bounds,boolean calibration) {
         if(destroyed||getActivity().isFinishing()){call.reject("Activity unavailable");return;}
         if(active!=null){call.reject("Print dialog busy");return;}
         active=call;
         try {
+            String filename=calibration?"print-it-calibration.pdf":"print-it-editor.pdf";
             ExactPrintAdapter adapter=new ExactPrintAdapter(getActivity(),pdf,io,
-                ()->getActivity().runOnUiThread(()->finish(call)));
+                ()->getActivity().runOnUiThread(()->finish(call)),bounds,filename);
             PrintManager manager=(PrintManager)getActivity().getSystemService(Context.PRINT_SERVICE);
             if(manager==null)throw new IOException("print_service");
             // Synthetic evidence: preserve the real WebView-produced bytes for independent rasterization.
-            try(OutputStream out=getActivity().openFileOutput("bridge-source.pdf",Context.MODE_PRIVATE)){out.write(pdf);}
-            PrintJob job=manager.print("print-it-bridge",adapter,new PrintAttributes.Builder()
+            if(calibration){try(OutputStream out=getActivity().openFileOutput("bridge-source.pdf",Context.MODE_PRIVATE)){out.write(pdf);}}
+            PrintJob job=manager.print(calibration?"print-it-bridge":"print-it-editor",adapter,new PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .setResolution(new PrintAttributes.Resolution("probe","probe",300,300)).build());

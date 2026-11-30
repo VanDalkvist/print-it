@@ -15,11 +15,24 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
     private final Executor io;
     private boolean layoutReady;
     private final Runnable finished;
+    private final Bounds bounds;
+    private final String filename;
+    static final class Bounds {
+        final double left,top,right,bottom;
+        Bounds(double left,double top,double right,double bottom){
+            if(!Double.isFinite(left)||!Double.isFinite(top)||!Double.isFinite(right)||!Double.isFinite(bottom)||left<0||top<0||right>210.000001||bottom>297.000001||left>=right||top>=bottom)throw new IllegalArgumentException("invalid_bounds");
+            this.left=left;this.top=top;this.right=right;this.bottom=bottom;
+        }
+    }
+    private static final Bounds CALIBRATION=new Bounds(20,30,170,190);
     ExactPrintAdapter(Context context, byte[] pdf, Executor io) throws IOException {
         this(context,pdf,io,()->{});
     }
     ExactPrintAdapter(Context context, byte[] pdf, Executor io, Runnable finished) throws IOException {
-        this.finished=finished;
+        this(context,pdf,io,finished,CALIBRATION,"print-it-calibration.pdf");
+    }
+    ExactPrintAdapter(Context context, byte[] pdf, Executor io, Runnable finished, Bounds bounds, String filename) throws IOException {
+        this.finished=finished;this.bounds=bounds;this.filename=filename;
         copy = new PdfCopy(pdf);
         File tmp = File.createTempFile("print-probe-", ".pdf", context.getCacheDir());
         try {
@@ -35,9 +48,9 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
         this.io = io;
     }
     @Override public void onFinish() { finished.run(); }
-    // Fixed synthetic calibration rectangles: [20,30,100,90], [110,110,170,190] mm.
-    // This experiment never accepts arbitrary external occupied bounds.
-    static boolean accepts(PrintAttributes attributes) {
+    // Calibration regression delegates to the same media and occupied-area contract.
+    static boolean accepts(PrintAttributes attributes) {return accepts(attributes,CALIBRATION);}
+    static boolean accepts(PrintAttributes attributes,Bounds bounds) {
         if (attributes == null || attributes.getMediaSize() == null || attributes.getMinMargins() == null) return false;
         PrintAttributes.MediaSize media = attributes.getMediaSize();
         PrintAttributes.MediaSize a4 = PrintAttributes.MediaSize.ISO_A4;
@@ -46,9 +59,9 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
         double left = m.getLeftMils() * 0.0254, top = m.getTopMils() * 0.0254;
         double right = m.getRightMils() * 0.0254, bottom = m.getBottomMils() * 0.0254;
         return left >= 0 && top >= 0 && right >= 0 && bottom >= 0
-            && left <= 20 && top <= 30
-            && (media.getWidthMils() * 0.0254 - right) >= 170
-            && (media.getHeightMils() * 0.0254 - bottom) >= 190;
+            && left <= bounds.left && top <= bounds.top
+            && (media.getWidthMils() * 0.0254 - right) >= bounds.right
+            && (media.getHeightMils() * 0.0254 - bottom) >= bounds.bottom;
     }
     static boolean requestsPageZero(PageRange[] pages) {
         return pages != null && Arrays.stream(pages).anyMatch(p -> p != null && p.getStart() == 0);
@@ -57,9 +70,9 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
             CancellationSignal cancel, LayoutResultCallback callback, Bundle extras) {
         layoutReady = false;
         if (cancel.isCanceled()) { callback.onLayoutCancelled(); return; }
-        if (!accepts(newAttributes)) { callback.onLayoutFailed("Choose A4 portrait with sufficient printable area"); return; }
+        if (!accepts(newAttributes,bounds)) { callback.onLayoutFailed("Choose A4 portrait with sufficient printable area"); return; }
         layoutReady = true;
-        callback.onLayoutFinished(new PrintDocumentInfo.Builder("print-it-calibration.pdf")
+        callback.onLayoutFinished(new PrintDocumentInfo.Builder(filename)
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build(), true);
     }
     // Caller transfers ownership of the destination. Closing precedes any terminal callback.

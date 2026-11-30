@@ -16,7 +16,10 @@ final class ImageIntake {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) throw new IOException("unsupported_intent");
         if ("text/plain".equals(intent.getType())) throw new LinkOnly();
         if (intent.getType()==null || !intent.getType().startsWith("image/")) throw new IOException("unsupported_mime");
-        Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
+        Uri uri = android.os.Build.VERSION.SDK_INT >= 33 ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class) : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        return decodeUri(resolver,uri,cancelled);
+    }
+    static Bitmap decodeUri(ContentResolver resolver, Uri uri, BooleanSupplier cancelled) throws IOException {
         if (uri==null || !"content".equals(uri.getScheme())) throw new IOException("content_uri_required");
         byte[] encoded;
         try (InputStream in = resolver.openInputStream(uri)) {
