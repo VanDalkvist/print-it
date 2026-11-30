@@ -142,9 +142,11 @@ public class PrintProbeTest {
             UiObject2 editor=device.wait(Until.findObject(By.text("Редактор листа")),30000);
             assertNotNull("editor navigation absent",editor);editor.click();
             UiObject2 pick=device.wait(Until.findObject(By.text("Выбрать изображение")),20000);
+            capture(device,"editor-entry");
             assertNotNull("editor import button absent",pick);pick.click();
             UiObject2 pattern=device.wait(Until.findObject(By.text("print-it-pattern.png")),10000);
             if(pattern==null){
+                capture(device,"editor-picker-initial");
                 UiObject2 roots=device.findObject(By.desc("Show roots"));
                 if(roots==null)roots=device.findObject(By.desc("Open navigation drawer"));
                 assertNotNull("document picker navigation absent",roots);roots.click();

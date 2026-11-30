@@ -38,3 +38,24 @@ test('real images, immutable mm layout, rotation and independent PDF output',asy
  await expect(second).toHaveCount(0);
  await expect(first).toHaveAttribute('data-w','90');
 });
+
+test('narrow phone exposes import and print within viewport before and after import',async({page})=>{
+ await page.setViewportSize({width:320,height:592});
+ await page.goto('/?editor=1');
+ const pick=page.getByRole('button',{name:'Выбрать изображение'});
+ const print=page.getByRole('button',{name:'Сохранить лист PDF'});
+ await expect(pick).toBeInViewport({ratio:1});
+ await expect(print).toBeInViewport({ratio:1});
+ await expect(print).toBeDisabled();
+ await mkdir('evidence',{recursive:true});
+ await page.screenshot({path:'evidence/editor-narrow-empty.png'});
+ const chooser=page.waitForEvent('filechooser');
+ await pick.click();
+ const fixture=Buffer.from((await readFile('fixtures/pattern.b64','utf8')).trim(),'base64');
+ await (await chooser).setFiles({name:'pattern.png',mimeType:'image/png',buffer:fixture});
+ await expect(page.getByTestId('placement-0')).toHaveAttribute('data-w','80');
+ await expect(print).toBeEnabled();
+ await expect(pick).toBeInViewport({ratio:1});
+ await expect(print).toBeInViewport({ratio:1});
+ await page.screenshot({path:'evidence/editor-narrow-loaded.png'});
+});

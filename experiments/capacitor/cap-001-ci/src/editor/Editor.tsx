@@ -36,6 +36,14 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
    <ActionLink href="?calibration=1" size="md">Калибровка</ActionLink>
   </header>
   <div className="print-workspace">
+   <section className="print-actions flex flex-col gap-2" aria-label="Действия с листом">
+    <p className="ui-type-caption">Изображений: {state.sheet.length} / 2</p>
+    <div className="flex flex-wrap gap-2 items-center">
+     <ActionButton size="md" variant="text" disabled={state.sheet.length>=2||state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}>Выбрать изображение</ActionButton>
+     <ActionButton size="md" variant="prominent" disabled={!state.sheet.length||state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}>{native?'Печать листа':'Сохранить лист PDF'}</ActionButton>
+    </div>
+    <p role="status" className="ui-type-caption">{state.error?(messages[state.error]??'Действие не выполнено.'):state.status==='dialog_closed'?'Диалог печати закрыт.':state.status==='downloaded'?'PDF сформирован.':''}</p>
+   </section>
    <div className="print-sheet-area">
     <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист A4" data-testid="sheet">
      <rect width="210" height="297" fill="var(--color-surface-raised)"/>
@@ -50,10 +58,8 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
      })}
     </svg>
    </div>
-   <section className="flex flex-col gap-4" aria-label="Управление листом">
-    <p className="ui-type-caption">Изображений: {state.sheet.length} / 2</p>
+   <section className="print-inspector flex flex-col gap-4" aria-label="Управление листом">
     {!state.sheet.length&&<WorkspaceEmptyState title="Пустой лист" description="Добавьте рисунок или фотографию."/>}
-    <ActionButton size="md" variant="text" disabled={state.sheet.length>=2||state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}>Выбрать изображение</ActionButton>
     {selected&&<section className="flex flex-col gap-3" aria-label="Размер и положение">
      <h2 className="ui-type-subheading">{cm(selected.w)} × {cm(selected.h)} см</h2>
      <RangeSlider aria-label="Ширина изображения, мм" min={10} max={maxWidth} step={.5} value={selected.w} disabled={!!state.busy} onChange={e=>session.resize(selected.id,Number(e.currentTarget.value))}/>
@@ -64,8 +70,6 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
      <p className="ui-type-caption">От края: {cm(selected.x)} × {cm(selected.y)} см</p>
      <ActionButton size="md" disabled={!!state.busy} onClick={()=>session.remove(selected.id)}>Удалить изображение</ActionButton>
     </section>}
-    <ActionButton size="md" variant="prominent" disabled={!state.sheet.length||state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}>{native?'Печать листа':'Сохранить лист PDF'}</ActionButton>
-    <p role="status" className="ui-type-caption">{state.error?(messages[state.error]??'Действие не выполнено.'):state.status==='dialog_closed'?'Диалог печати закрыт.':state.status==='downloaded'?'PDF сформирован.':''}</p>
    </section>
   </div>
  </main>;
