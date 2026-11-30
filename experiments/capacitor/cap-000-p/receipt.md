@@ -1,0 +1,2 @@
+# CAP-000-P — host preflight
+Status: BLOCKED (production Walking Skeleton). Independent diagnostic; no other probe dependency. Node v22.16.0, npm 10.9.2, tsc 5.8.3, JDK 21.0.12. adb/sdkmanager/gradle absent. npm view pdf-lib version --fetch-retries=0 --fetch-timeout=5000 -> EAI_AGAIN registry.npmjs.org. curl codeload.github.com -> DNS failure. No dependency installs, APK or emulator. Existing runner fix 7e1d370 remains unverified; next real host with registry/SDK/emulator required. No fake print adapter. VUI installation/CLI/WebView NOT_RUN. 
