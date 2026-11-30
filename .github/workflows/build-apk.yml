@@ -16,8 +16,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;34.0.0
+      - name: Verify Android SDK
+        run: |
+          command -v sdkmanager
+          sdkmanager --version
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
       - name: Verify and build
         run: |
           sh checks/test.sh
