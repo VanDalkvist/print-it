@@ -1,5 +1,5 @@
 name: Experiment Batch
-run-name: Print It batch 2 ${{ inputs.request }}
+run-name: Print It experiment batch ${{ inputs.request }}
 on:
   workflow_dispatch:
     inputs:

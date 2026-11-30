@@ -16,7 +16,7 @@ echo "Starting $repo / $workflow / main / $request"
 gh workflow run "$workflow" --repo "$repo" --ref main -f "request=$request"
 run_id=''
 for ((i=0;i<30;i++)); do
-  run_id="$(gh run list --repo "$repo" --workflow "$workflow" --branch main --event workflow_dispatch --limit 30 --json databaseId,displayTitle --jq ".[] | select(.displayTitle == \"Print It batch 2 $request\") | .databaseId")"
+  run_id="$(gh run list --repo "$repo" --workflow "$workflow" --branch main --event workflow_dispatch --limit 30 --json databaseId,displayTitle --jq ".[] | select(.displayTitle == \"Print It experiment batch $request\") | .databaseId")"
   if [[ "$run_id" =~ ^[0-9]+$ ]]; then break; fi
   sleep 2
 done
