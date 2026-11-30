@@ -1,4 +1,6 @@
-# Sheet Editor Implementation Plan
+# Sheet Editor Implementation Plan (historical)
+
+> SUPERSEDED by [Capacitor composition plan](2026-11-30-capacitor-composition.md). Retained as history; do not execute native UI tasks.
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
 **Goal:** Print one A4 sheet with up to two drawings at requested physical sizes and positions.
 **Architecture:** One local monolith. Immutable Sheet geometry, application command/query model, Android preview and PDF adapters wired at MainActivity.

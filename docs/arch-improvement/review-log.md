@@ -9,3 +9,11 @@ S0–S7 planning candidate. Baseline main ce66b43d4ef54d96175d59ecf0f5679a078615
 - P3: broader persistence, auto packing, direct IPP, new component library — log-only, deferred by scope.
 ### Decisions / gates
 Architecture candidate docs/architecture.md; plan docs/superpowers/plans/2026-11-30-sheet-editor.md. Plan reviewed against approved composition and AP-075/076. No production code changed. Runtime and independent review S8/S9 NOT_RUN; cycle open. Native UI gate NOT_VERIFIED; retain previous prototype evidence only. No release/tag or installation. No private inputs committed.
+
+## Cycle 2 — 2026-11-30 — React/Capacitor experiment composition
+- Baseline main 6bb3fa23dc920c139760454a3bf88b92cba49860; ADR-002 approved for experiments; EXP-DESIGN-002 approved. Read project instructions, previous architecture/plan/ledger/memory; canonical workflow revisions retained from prior cycle, VUI + test/project-progress routers loaded. Sources Daniel Somerfield, Dependency Composition (2023), Martin Fowler, Monolith First (2015) and Continuous Integration (2024), actual primary articles inspected.
+- P1 planned: native single-image UI cannot reuse VUI or support the approved geometry. Replace incrementally after CAP-000, no runtime edit now. AP-010/020/075.
+- P1 blocked: SDK/runtime/build unavailable locally; preflight Node 22.16.0, npm 10.9.2, JDK 21, adb/sdkmanager/gradle unavailable; npm registry DNS fail, codeload DNS timeout. Native build fix still lacks verified run. Real Android skeleton required. AP-075/076.
+- P2 planned: exact Capacitor/template/WebView compatibility, security permissions and plugin capabilities; PDF physical accuracy and incoming share lifecycle unverified. Validate before choosing plugin/production migration. AP-013/043/045/054.
+- P3 deferred: independent npm packages, shared mobile framework, plugin extraction, auto packing; YAGNI, second-consumer gate. 
+- S6/S7: new plan and architecture recorded; source-level review, no runtime execution; S8/S9 NOT_RUN. No code, release, tag or APK generated. Existing native build remains baseline. Canonical UI pipeline, actual VUI pin, visual gate and separate test receipt included. User-approved direction; exact dependency and design-system gaps remain open.

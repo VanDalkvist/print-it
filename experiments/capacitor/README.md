@@ -1,0 +1,3 @@
+# Capacitor experiments
+Active statuses, gates and next step: [single implementation plan](../../docs/superpowers/plans/2026-11-30-capacitor-composition.md). Module contracts: [architecture](../../docs/architecture/capacitor-composition.md). Previous approved [design-002](../design-002/README.md) is composition evidence, not a native acceptance result.
+Experiment IDs CAP-000 walking skeleton, CAP-010 geometry, CAP-020 PDF, CAP-030 import, CAP-040 print, CAP-050 editor, CAP-060 composition. Each executable probe gets receipt.md and references production-shaped module, synthetic fixture and observed evidence. Independent run does not imply production adoption; CAP-000 first, incremental composition after it. No new platform, packages or external data.

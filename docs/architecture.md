@@ -1,4 +1,6 @@
-# Print It — архитектура v0.2 (candidate)
+# Print It — первоначальная native-архитектура v0.2 (historical)
+
+> Native implementation direction superseded by [ADR-002](adr/002-react-capacitor.md). Active architecture: [Capacitor composition](architecture/capacitor-composition.md). Product constraints retained. Do not execute old native slices.
 ## Scope
 Owner-approved composition EXP-DESIGN-002 (2026-11-30). Один локальный лист A4 portrait 210×297 мм, до двух рисунков, размер в см, перемещение, сохранение пропорций, свободное место и печать. Адаптивный экран сохраняет композицию при изменении размеров окна. Android 9+, Java 17, существующий AGP 8.7.3 / Gradle 8.9 / compileSdk 35. Main-only, manual CI. Без сетевого разрешения, аккаунтов, backend, БД и нового runtime. Публичные fixtures синтетические.
 ## Domain
