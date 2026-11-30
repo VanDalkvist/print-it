@@ -123,3 +123,10 @@ S6/S7 plan: preserve the six calibration regressions and existing smoke workflow
 - [ ] Application session: inject import/render/print; owns asset lifetime, busy state and selection; add/move/resize/remove and print current immutable snapshot; tests verify adapter calls with actual snapshot and failure recovery.
 - [ ] Editor: approved adaptive A4 layout with actual pinned VUI controls, keyboard/drag movement, size in cm, selection/removal, one print action; no platform APIs in editor. Existing smoke/calibration regression remains accessible in experimental APK; no production replacement until gates pass. VUI source/visual gate separately pending.
 - [ ] One consolidated manual hosted run after modules are wired: independent unit contracts, strict TS/VUI, browser editor tests, Android real picker → WebView → actual PDF → Save as PDF, existing six regressions and new output oracle. Do not launch one CI run per module. Local focused TDD checks are allowed before hosted run. S9 independent architectural and black-box reviews, exact artifact identity and receipts; no claim of completion until verified.
+
+### Batch 6 execution checkpoint
+- [x] Model/session and typed ports, independent local 4/4 behavior tests (exact source blobs in review-log).
+- [x] Native and browser image source, PDF renderer, variable occupied-area print gateway, React editor and explicit composition root implemented as candidate.
+- [x] Consolidated browser and Android instrumentation gates authored; oracle controls 2 correct accepted / 4 invalid rejected locally.
+- [x] Manual consolidated dispatch, exact head 218161458b3f8f5f83a118c1c2f5d6c1569d1013; [run 46489247753](https://github.com/VanDalkvist/print-it/actions/runs/46489247753) observed in_progress; request queue drained.
+- [ ] Terminal full build, actual import/PDF/print evidence, visual review, independent S9. Cross-app share and physical printer deferred; candidate is still experimental. See review-log for scope and residual risks.

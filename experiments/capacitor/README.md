@@ -11,3 +11,5 @@ Batch 3: [PDF copy](cap-040-p/receipt.md) PASS 5 groups; [bounded import](cap-03
 Batch 4 candidate: [Android PDF adapter](cap-040-a/receipt.md), [Android URI decoder](cap-030-a/receipt.md), hosted emulator verification pending. CAP-000 React bridge follows actual platform evidence.
 
 Batch 4-R2 actual Android probes PASS (run 46480408796). Batch 5 [CAP-000-B](cap-000-b/receipt.md) calibration WebView-to-print candidate; actual CI pending.
+
+Batch 5 calibration bridge CAP-000-B PASS, run 46482867423. Batch 6 [CAP-000-C](cap-000-c/receipt.md) integrated editor/import/PDF/print candidate, [consolidated CI](https://github.com/VanDalkvist/print-it/actions/runs/46489247753) in progress; local session contracts 4/4, independent oracle controls 6/6. Actual application evidence pending.
