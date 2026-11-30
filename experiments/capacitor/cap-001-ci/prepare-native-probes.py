@@ -12,7 +12,7 @@ assets = debug / "assets"
 for directory in (java, tests, assets, debug / "res/xml"):
     directory.mkdir(parents=True, exist_ok=True)
 for exp, sources in (("cap-040-a", ["ExactPrintAdapter.java", "ProbeActivity.java"]),
-                     ("cap-030-a", ["ImageIntake.java"])):
+                     ("cap-030-a", ["ImageIntake.java", "ProbeFileProvider.java"])):
     for source in sources:
         shutil.copyfile(root.parent / exp / source, java / source)
 for exp, source in (("cap-040-a", "PrintProbeTest.java"), ("cap-030-a", "ImageProbeTest.java")):
@@ -29,7 +29,7 @@ Image.new("RGB", (4000, 8), "green").save(assets / "wide-probe.png")
 (debug / "AndroidManifest.xml").write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
     <activity android:name="app.printit.smoke.probe.ProbeActivity" android:exported="false" />
-    <provider android:name="androidx.core.content.FileProvider" android:authorities="app.printit.smoke.probe-files"
+    <provider android:name="app.printit.smoke.probe.ProbeFileProvider" android:authorities="app.printit.smoke.probe-files"
       android:exported="false" android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/probe_paths" />
     </provider>

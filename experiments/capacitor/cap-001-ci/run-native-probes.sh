@@ -8,13 +8,14 @@ collect(){
   adb exec-out run-as app.printit.smoke cat files/print-screen.png > evidence/native/print-screen.png || true
   adb exec-out run-as app.printit.smoke cat files/print-window.xml > evidence/native/print-window.xml || true
   adb logcat -d -t 1200 > evidence/native/logcat.txt || true
+  local saved
+  saved="$(adb shell 'find /sdcard/Download /sdcard/Documents -name print-it-calibration.pdf -type f 2>/dev/null || true' | tr -d '\r' | sed -n '1p')" || true
+  if [[ -n "$saved" ]]; then adb pull "$saved" evidence/native/system-save.pdf || true; fi
 }
 trap collect EXIT
 (cd android && ./gradlew --no-daemon :app:connectedDebugAndroidTest)
 collect
-saved="$(adb shell 'find /sdcard/Download /sdcard/Documents -name print-it-calibration.pdf -type f 2>/dev/null' | tr -d '\r' | head -n 1)"
-test -n "$saved"
-adb pull "$saved" evidence/native/system-save.pdf
+test -s evidence/native/system-save.pdf
 test -s evidence/native/adapter.pdf
 cmp ../cap-040-p/calibration.pdf evidence/native/adapter.pdf
 # The system spooler must preserve physical placement; compare independent raster geometry.
