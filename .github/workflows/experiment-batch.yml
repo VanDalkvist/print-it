@@ -46,7 +46,7 @@ jobs:
           java -cp "$RUNNER_TEMP/import-classes" Test
   capacitor-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: experiments/capacitor/cap-001-ci
@@ -125,19 +125,25 @@ jobs:
           path: experiments/capacitor/cap-001-ci/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-      - name: Enable hardware acceleration for Android emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
       - name: Prepare independent native probe overlay
         run: |
           "$RUNNER_TEMP/pdf-oracle/bin/python" prepare-native-probes.py
+      - name: Compile native app and instrumentation APK
+        run: |
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Diagnose and prepare Android emulator acceleration
+        id: acceleration
+        run: |
+          set -o pipefail
+          mkdir -p evidence/native
+          bash prepare-emulator.sh | tee evidence/native/acceleration.txt
       - name: Android API 35 native probes
         uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b
         with:
           api-level: 35
+          disable-linux-hw-accel: ${{ steps.acceleration.outputs.disable_hw_accel }}
+          emulator-boot-timeout: 1200
           arch: x86_64
           target: google_apis
           disable-animations: true
