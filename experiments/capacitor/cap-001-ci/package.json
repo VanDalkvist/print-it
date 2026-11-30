@@ -1,0 +1,30 @@
+{
+  "name": "print-it-capacitor-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "test:browser": "playwright test",
+    "lint:design": "vanya-ui-lint"
+  },
+  "dependencies": {
+    "@vanya/ui": "https://codeload.github.com/VanDalkvist/vanya-ui/tar.gz/03073cb25770df426bbcaa539c89a059ef68de1e",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "pdf-lib": "1.17.1",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/android": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "@types/react": "19.0.8",
+    "@types/react-dom": "19.0.3",
+    "@tailwindcss/vite": "4.3.3",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vite": "8.3.6",
+    "@playwright/test": "1.65.1"
+  }
+}

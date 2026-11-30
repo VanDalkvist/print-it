@@ -1,0 +1,8 @@
+node_modules/
+dist/
+android/
+evidence/
+ui-receipt.json
+ui-verification.json
+test-results/
+playwright-report/

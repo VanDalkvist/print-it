@@ -3,3 +3,5 @@ Active statuses, gates and next step: [single implementation plan](../../docs/su
 Experiment IDs CAP-000 walking skeleton, CAP-010 geometry, CAP-020 PDF, CAP-030 import, CAP-040 print, CAP-050 editor, CAP-060 composition. Each executable probe gets receipt.md and references production-shaped module, synthetic fixture and observed evidence. Independent run does not imply production adoption; CAP-000 first, incremental composition after it. No new platform, packages or external data.
 
 Batch 1 research receipts: [CAP-000-P](cap-000-p/receipt.md) BLOCKED, [CAP-010-P](cap-010-p/receipt.md) PASS (7 independent tests), [CAP-020-P](cap-020-p/receipt.md) PASS (reference geometry), [CAP-030-P](cap-030-p/receipt.md) FAIL adoption as-is. Each independent; no production status inferred. 
+
+Batch 2: [viewport](cap-051-p/receipt.md) PASS 4/4; [media](cap-041-p/receipt.md) PASS 5/5; [normalization](cap-031-p/receipt.md) reuse decision; [runtime](cap-001-ci/receipt.md) PREPARED, manual dispatch. Launch scripts/run-experiments-macos.sh; runner installs SDK/dependencies. No physical print. Probes independent, CI jobs independent; common PDF oracle source reused.
