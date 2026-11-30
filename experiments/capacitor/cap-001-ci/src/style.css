@@ -1,13 +1,30 @@
 @import "@vanya/ui/tokens.css";
 @source "../node_modules/@vanya/ui/src";
 
-/* Product geometry only: physical paper and responsive arrangement. */
-.print-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,20rem);grid-template-areas:"sheet actions" "sheet inspector";grid-template-rows:auto 1fr;gap:var(--space-6,1.5rem);align-items:start;margin-top:1.5rem}
-.print-actions{grid-area:actions}
-.print-inspector{grid-area:inspector}
-.print-sheet-area{grid-area:sheet;display:flex;justify-content:center;min-width:0}
-.print-sheet{display:block;width:100%;max-width:calc(75vh * 210 / 297);height:auto;aspect-ratio:210/297}
+/* Product geometry: paper projection, touch hit areas and responsive zones.
+   Shared VUI colors, components, typography and feedback remain unchanged. */
+.print-shell{box-sizing:border-box;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--space-3,12px);overflow:auto}
+.print-header{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2,8px);flex-wrap:wrap}
+.print-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,20rem);grid-template-areas:"sheet inspector" "sheet actions";grid-template-rows:minmax(0,1fr) auto;gap:var(--space-3,12px);min-height:0}
+.print-sheet-area{grid-area:sheet;display:grid;place-items:center;min-width:0;min-height:160px;container-type:size}
+.print-sheet{display:block;width:min(100cqw,calc(100cqh * 210 / 297));height:auto;aspect-ratio:210/297;overflow:visible}
+.print-inspector{grid-area:inspector;align-self:center;min-height:48px;min-width:0}
+.print-selection,.print-size-row,.print-action-row{display:flex;align-items:center;justify-content:center;gap:var(--space-1,4px);flex-wrap:wrap}
+.print-size-row{flex-wrap:nowrap}
+.print-dimensions{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.print-touch{min-width:48px;min-height:48px;justify-content:center}
+.print-actions{grid-area:actions;min-width:0}
+.print-status{min-height:1.5em;margin:0;text-align:center}
 .print-placement{touch-action:none;cursor:grab}
 .print-placement:active{cursor:grabbing}
 .print-placement:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media(max-width:760px){.print-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"actions" "sheet" "inspector";grid-template-rows:auto auto auto}.print-sheet{max-width:calc(50vh * 210 / 297)}}
+.print-resize{cursor:nwse-resize}
+@media(max-width:760px) and (orientation:portrait){
+ .print-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"sheet" "inspector" "actions";grid-template-rows:minmax(160px,1fr) auto auto}
+}
+@media(max-width:420px){
+ .print-size-row{gap:0}
+}
+@media(max-height:440px) and (orientation:landscape){
+ .print-workspace{grid-template-columns:minmax(0,1fr) minmax(14rem,1fr)}
+}

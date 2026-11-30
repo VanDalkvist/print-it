@@ -119,6 +119,11 @@ public class PrintProbeTest {
         android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         UiDevice device=UiDevice.getInstance(inst);
         try {
+            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Лист для печати")),30000));
+            inst.runOnMainSync(()->{
+                android.webkit.WebView web=((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView();
+                web.loadUrl(android.net.Uri.parse(web.getUrl()).buildUpon().clearQuery().appendQueryParameter("calibration","1").build().toString());
+            });
             UiObject2 button=device.wait(Until.findObject(By.text("Печать тестового PDF")),30000);
             assertNotNull("actual native WebView print button absent",button);
             capture(device,"bridge-web");
@@ -173,15 +178,14 @@ public class PrintProbeTest {
         android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         UiDevice device=UiDevice.getInstance(inst);
         try{
-            UiObject2 editor=device.wait(Until.findObject(By.text("Редактор листа")),30000);
-            assertNotNull("editor navigation absent",editor);editor.click();
-            UiObject2 pick=device.wait(Until.findObject(By.text("Выбрать изображение")),20000);
+            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Лист для печати")),30000));
+            UiObject2 pick=device.wait(Until.findObject(By.text("Добавить рисунок")),20000);
             capture(device,"editor-entry");
             assertNotNull("editor import button absent",pick);pick.click();
             selectPickerFixture(device,"print-it-pattern.png");
-            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Изображений: 1 / 2")),30000));
+            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("18 × 13,5 см")),30000));
             capture(device,"editor-sheet");
-            UiObject2 print=device.wait(Until.findObject(By.text("Печать листа")),10000);
+            UiObject2 print=device.wait(Until.findObject(By.text("Печать")),10000);
             assertNotNull("editor print action absent",print);print.click();
             savePdf(device,"editor","print-it-editor.pdf");
             assertTrue("editor dialog lifecycle not observed",device.wait(Until.hasObject(By.text("Диалог печати закрыт.")),20000));

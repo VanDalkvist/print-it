@@ -46,5 +46,5 @@ async function saveCalibration(){
  }
  await browserCalibration({bytes,bounds:{left:20,top:30,right:170,bottom:190}});return 'PDF сформирован.';
 }
-const editor=new URLSearchParams(location.search).has('editor');
+const editor=!new URLSearchParams(location.search).has('calibration');
 createRoot(document.getElementById('root')!).render(editor?<Editor session={session} native={native}/>:<Calibration native={native} savePdf={saveCalibration}/>);

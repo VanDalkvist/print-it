@@ -11,7 +11,8 @@ export function add(s:Sheet,a:AssetGeometry):Result{
  if(s.length>=2)return fail('LIMIT');
  if(!a.id||!finite(a.w,a.h)||a.w<=0||a.h<=0)return fail('INVALID');
  if(s.some(p=>p.id===a.id))return fail('DUPLICATE');
- const ratio=a.h/a.w,w=Math.min(80,200,287/ratio),h=w*ratio;
+ // Fit one of two half-sheet slots; round down to a whole centimetre.
+ const ratio=a.h/a.w,w=Math.min(200,287/ratio,Math.max(10,Math.floor(Math.min(200,140/ratio)/10)*10)),h=w*ratio;
  if(!finite(w,h)||w<10||h<=0)return fail('NO_SPACE');
  for(let y=5;y+h<=292+0.000001;y+=5)for(let x=5;x+w<=205+0.000001;x+=5){
   if(s.every(p=>x+w+5<=p.x+0.000001||p.x+p.w+5<=x+0.000001||y+h+5<=p.y+0.000001||p.y+p.h+5<=y+0.000001))return success([...s,{id:a.id,x,y,w,h}]);

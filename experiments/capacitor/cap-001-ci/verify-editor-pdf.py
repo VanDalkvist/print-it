@@ -6,7 +6,7 @@ from PIL import Image, ImageChops
 import re,sys
 
 def verify(path, mode):
-    expected = [(5,5,80,60)] if mode == "native" else [(5,6,90,67.5),(100,5,80,60)]
+    expected = [(5,5,180,135)] if mode == "native" else [(5,6,190,142.5),(5,155,180,135)]
     info=run(["pdfinfo",str(path)],check=True,capture_output=True,text=True).stdout
     assert re.search(r"Pages:\s+1\b",info),info
     m=re.search(r"Page size:\s+([\d.]+) x ([\d.]+) pts",info)

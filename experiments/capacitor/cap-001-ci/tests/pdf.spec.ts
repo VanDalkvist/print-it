@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 test('real VUI button downloads a PDF',async({page})=>{
- await page.goto('/');
+ await page.goto('/?calibration=1');
  const button=page.getByRole('button',{name:'Сохранить тестовый PDF'});
  await expect(button).toBeVisible();
  await expect(button).toHaveAttribute('data-variant','prominent');
