@@ -59,6 +59,10 @@ public class PrintProbeTest {
             fail("unexpected page succeeded");
         } catch (IOException expected) { assertEquals(0, rejected.length()); }
     }
+    private void capture(UiDevice device,String stage) throws IOException {
+        device.takeScreenshot(new File(context.getFilesDir(),stage+".png"));
+        device.dumpWindowHierarchy(new File(context.getFilesDir(),stage+".xml"));
+    }
     @Test public void systemSaveAsPdf() throws Exception {
         byte[] bytes = pdf();
         ProbeActivity activity = (ProbeActivity) inst.startActivitySync(new Intent(context, ProbeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -68,22 +72,36 @@ public class PrintProbeTest {
             inst.runOnMainSync(() -> { try { activity.openPrint(bytes); } catch (Throwable e) { error.set(e); } });
             if (error.get()!=null) throw new AssertionError(error.get());
             assertTrue("system print spooler absent", device.wait(Until.hasObject(By.pkg("com.android.printspooler")), 20000));
-            UiObject2 printer = device.wait(Until.findObject(By.text("Save as PDF")), 15000);
-            assertNotNull("Save as PDF destination absent", printer);
-            UiObject2 save = device.wait(Until.findObject(By.res("com.android.printspooler","print_button")), 20000);
-            assertNotNull("system PDF save button absent",save);
+            capture(device,"print-open");
+            // AOSP Android 15 exposes the selected PDF destination through the
+            // print button's content description; the spinner label may be hidden.
+            BySelector pdfButton = By.res("com.android.printspooler","print_button").desc("Save to PDF");
+            UiObject2 save = device.wait(Until.findObject(pdfButton),5000);
+            if (save==null) {
+                UiObject2 spinner = device.wait(Until.findObject(By.res("com.android.printspooler","destination_spinner")),10000);
+                assertNotNull("destination spinner absent",spinner);
+                spinner.click();
+                capture(device,"print-destinations");
+                UiObject2 printer = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)^save as pdf$"))),15000);
+                assertNotNull("Save as PDF destination absent",printer);
+                printer.click();
+                save = device.wait(Until.findObject(pdfButton),20000);
+            }
+            assertNotNull("PDF-specific save button absent",save);
+            assertTrue("PDF save button never enabled",save.wait(Until.enabled(true),20000));
+            capture(device,"print-ready");
             save.click();
             UiObject2 filename = device.wait(Until.findObject(By.clazz("android.widget.EditText")),15000);
             assertNotNull("system file picker absent",filename);
             filename.setText("print-it-calibration.pdf");
+            capture(device,"print-picker");
             UiObject2 confirm = device.wait(Until.findObject(By.text("Save")),10000);
             if (confirm==null) confirm=device.findObject(By.text("SAVE"));
             assertNotNull("system file picker Save absent",confirm); confirm.click();
             assertTrue("file picker did not close",device.wait(Until.hasObject(By.pkg(context.getPackageName())),20000)
                 || device.wait(Until.hasObject(By.pkg("com.android.printspooler")),5000));
         } finally {
-            device.takeScreenshot(new File(context.getFilesDir(),"print-screen.png"));
-            device.dumpWindowHierarchy(new File(context.getFilesDir(),"print-window.xml"));
+            capture(device,"print-final");
             device.pressBack(); inst.runOnMainSync(activity::finish);
         }
     }

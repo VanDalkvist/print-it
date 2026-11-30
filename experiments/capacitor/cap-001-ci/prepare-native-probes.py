@@ -37,6 +37,11 @@ Image.new("RGB", (4000, 8), "green").save(assets / "wide-probe.png")
 </manifest>
 """)
 (debug / "res/xml/probe_paths.xml").write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="probe" path="probe-input/"/></paths>\n')
+# Retain the generated identity check with the actual smoke application ID.
+template = android / "src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java"
+source = template.read_text()
+assert source.count('"com.getcapacitor.app"') == 1, "Unexpected generated template"
+template.write_text(source.replace('"com.getcapacitor.app"', '"app.printit.smoke"'))
 gradle = android / "build.gradle"
 with gradle.open("a") as out:
     out.write("""
