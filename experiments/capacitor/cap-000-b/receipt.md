@@ -1,0 +1,2 @@
+# CAP-000-B — calibration WebView to Android print
+PREPARED, hosted verification NOT_RUN. Actual VUI button -> pdf-lib bytes -> typed bounded Capacitor bridge -> reused exact PrintDocumentAdapter -> system Save as PDF -> independent geometry oracle. Separate debug APK, distinct source and saved PDF evidence, six named instrumentation tests. The calibration remains fixed synthetic geometry. Cross-app URI, variable image layout, cancellation/retry UI, physical print and complete CAP-000 remain open. Dialog closure is the only bridge completion claim.

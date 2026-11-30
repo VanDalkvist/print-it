@@ -9,6 +9,7 @@ EXPECTED = {
     ("app.printit.smoke.probe.PrintProbeTest", "mediaAndActualParcelFileDescriptor"),
     ("app.printit.smoke.probe.PrintProbeTest", "systemSaveAsPdf"),
     ("com.getcapacitor.myapp.ExampleInstrumentedTest", "useAppContext"),
+    ("app.printit.smoke.probe.PrintProbeTest", "webViewButtonSavesActualPdf"),
 }
 
 
@@ -30,11 +31,11 @@ def verify(raw):
             elif code != 1:
                 raise ValueError(f"Instrumentation test failed or skipped: {status.get('class')}.{status.get('test')} ({code})")
             status = {}
-    if passed != EXPECTED or not re.search(r"^OK \(5 tests\)\s*$", raw, re.M):
+    if passed != EXPECTED or not re.search(rf"^OK \({len(EXPECTED)} tests\)\s*$", raw, re.M):
         raise ValueError(f"Missing actual successful tests: {EXPECTED - passed}")
     if re.findall(r"^INSTRUMENTATION_CODE: (-?\d+)\s*$", raw, re.M) != ["-1"]:
         raise ValueError("Missing successful instrumentation termination")
-    print("PASS all five named Android instrumentation tests")
+    print("PASS all six named Android instrumentation tests")
 
 
 if __name__ == "__main__":

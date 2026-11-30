@@ -14,7 +14,12 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
     private final PdfCopy copy;
     private final Executor io;
     private boolean layoutReady;
+    private final Runnable finished;
     ExactPrintAdapter(Context context, byte[] pdf, Executor io) throws IOException {
+        this(context,pdf,io,()->{});
+    }
+    ExactPrintAdapter(Context context, byte[] pdf, Executor io, Runnable finished) throws IOException {
+        this.finished=finished;
         copy = new PdfCopy(pdf);
         File tmp = File.createTempFile("print-probe-", ".pdf", context.getCacheDir());
         try {
@@ -29,6 +34,7 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
         } finally { if (!tmp.delete()) tmp.deleteOnExit(); }
         this.io = io;
     }
+    @Override public void onFinish() { finished.run(); }
     // Fixed synthetic calibration rectangles: [20,30,100,90], [110,110,170,190] mm.
     // This experiment never accepts arbitrary external occupied bounds.
     static boolean accepts(PrintAttributes attributes) {

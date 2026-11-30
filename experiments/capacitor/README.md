@@ -9,3 +9,5 @@ Batch 2: [viewport](cap-051-p/receipt.md) PASS 4/4; [media](cap-041-p/receipt.md
 Batch 3: [PDF copy](cap-040-p/receipt.md) PASS 5 groups; [bounded import](cap-030-p2/receipt.md) PASS 5 groups; archived PDF rechecked, VUI ordering repaired, fresh CI pending. Actual Android still open.
 
 Batch 4 candidate: [Android PDF adapter](cap-040-a/receipt.md), [Android URI decoder](cap-030-a/receipt.md), hosted emulator verification pending. CAP-000 React bridge follows actual platform evidence.
+
+Batch 4-R2 actual Android probes PASS (run 46480408796). Batch 5 [CAP-000-B](cap-000-b/receipt.md) calibration WebView-to-print candidate; actual CI pending.

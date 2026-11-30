@@ -132,6 +132,17 @@ jobs:
         run: |
           cd android
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify experimental bridge APK
+        run: |
+          python3 verify-packaged-assets.py dist android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions android/app/build/outputs/apk/debug/app-debug.apk > evidence/bridge-apk-permissions.txt
+          if grep -q 'android.permission.INTERNET' evidence/bridge-apk-permissions.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-bridge-apk
+          path: experiments/capacitor/cap-001-ci/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Diagnose and prepare Android emulator acceleration
         id: acceleration
         run: |
@@ -154,6 +165,7 @@ jobs:
         with:
           name: android-native-probe-evidence
           path: |
+            experiments/capacitor/cap-001-ci/evidence/bridge-apk-permissions.txt
             experiments/capacitor/cap-001-ci/evidence/native/
             experiments/capacitor/cap-001-ci/android/app/build/outputs/androidTest-results/
             experiments/capacitor/cap-001-ci/android/app/build/reports/androidTests/

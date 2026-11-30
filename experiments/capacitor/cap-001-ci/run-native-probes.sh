@@ -14,7 +14,8 @@ capture(){
 }
 collect(){
   capture adapter.pdf 25504446
-  for stage in print-open print-destinations print-ready print-picker print-final; do
+  capture bridge-source.pdf 25504446
+  for stage in print-open print-destinations print-ready print-picker print-final bridge-web bridge-open bridge-destinations bridge-ready bridge-picker bridge-return bridge-final; do
     capture "$stage.png" 89504e470d0a1a0a
     capture "$stage.xml" 3c
   done
@@ -22,6 +23,8 @@ collect(){
   local saved
   saved="$(adb shell 'find /sdcard/Download /sdcard/Documents -name print-it-calibration.pdf -type f 2>/dev/null || true' | tr -d '\r' | sed -n '1p')" || true
   if [[ -n "$saved" ]]; then adb pull "$saved" evidence/native/system-save.pdf || true; fi
+  saved="$(adb shell 'find /sdcard/Download /sdcard/Documents -name print-it-bridge.pdf -type f 2>/dev/null || true' | tr -d '\r' | sed -n '1p')" || true
+  if [[ -n "$saved" ]]; then adb pull "$saved" evidence/native/bridge-save.pdf || true; fi
 }
 trap collect EXIT
 # Keep debug APK installed until evidence is collected; Gradle connected
@@ -34,5 +37,7 @@ python3 verify-instrumentation.py evidence/native/instrumentation.txt
 collect
 test -s evidence/native/system-save.pdf
 test -s evidence/native/adapter.pdf
+test -s evidence/native/bridge-source.pdf
+test -s evidence/native/bridge-save.pdf
 cmp ../cap-040-p/calibration.pdf evidence/native/adapter.pdf
-"$RUNNER_TEMP/pdf-oracle/bin/python" -c 'import sys; from pathlib import Path; sys.path.insert(0,"../cap-020-p"); from probe import verify; verify(Path("evidence/native/system-save.pdf"))'
+"$RUNNER_TEMP/pdf-oracle/bin/python" -c 'import sys; from pathlib import Path; sys.path.insert(0,"../cap-020-p"); from probe import verify; [verify(Path("evidence/native")/name) for name in ("system-save.pdf","bridge-source.pdf","bridge-save.pdf")]'

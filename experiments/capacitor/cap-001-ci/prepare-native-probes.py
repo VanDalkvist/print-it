@@ -12,7 +12,8 @@ assets = debug / "assets"
 for directory in (java, tests, assets, debug / "res/xml"):
     directory.mkdir(parents=True, exist_ok=True)
 for exp, sources in (("cap-040-a", ["ExactPrintAdapter.java", "ProbeActivity.java"]),
-                     ("cap-030-a", ["ImageIntake.java", "ProbeFileProvider.java"])):
+                     ("cap-030-a", ["ImageIntake.java", "ProbeFileProvider.java"]),
+                     ("cap-000-b", ["CalibrationPrintPlugin.java"])):
     for source in sources:
         shutil.copyfile(root.parent / exp / source, java / source)
 for exp, source in (("cap-040-a", "PrintProbeTest.java"), ("cap-030-a", "ImageProbeTest.java")):
@@ -42,6 +43,18 @@ template = android / "src/androidTest/java/com/getcapacitor/myapp/ExampleInstrum
 source = template.read_text()
 assert source.count('"com.getcapacitor.app"') == 1, "Unexpected generated template"
 template.write_text(source.replace('"com.getcapacitor.app"', '"app.printit.smoke"'))
+# Only the isolated debug overlay registers the calibration plugin.
+activities = list((android / "src/main/java").rglob("MainActivity.java"))
+assert len(activities) == 1, "Unexpected generated launch activity"
+activity = activities[0]
+source = activity.read_text()
+assert source.count("public class MainActivity extends BridgeActivity {}") == 1
+activity.write_text(source.replace("public class MainActivity extends BridgeActivity {}", """public class MainActivity extends BridgeActivity {
+    @Override protected void onCreate(android.os.Bundle state) {
+        registerPlugin(app.printit.smoke.probe.CalibrationPrintPlugin.class);
+        super.onCreate(state);
+    }
+}"""))
 gradle = android / "build.gradle"
 with gradle.open("a") as out:
     out.write("""
