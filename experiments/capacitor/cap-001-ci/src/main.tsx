@@ -9,6 +9,9 @@ import {renderSheet} from './pdf/render';
 import {createNativeImageSource,type NativeImagePort} from './import/native';
 import {createBrowserImageSource} from './import/browser';
 import {createNativePrintGateway,createBrowserPrintGateway,printCalibration,type NativePrintPort} from './print/gateway';
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/500.css';
+import '@fontsource/manrope/600.css';
 import './style.css';
 
 function Calibration({native,savePdf}:{native:boolean;savePdf:()=>Promise<string>}){

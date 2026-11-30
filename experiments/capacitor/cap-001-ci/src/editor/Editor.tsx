@@ -1,4 +1,4 @@
-import {useRef,useSyncExternalStore,type PointerEvent,type KeyboardEvent} from 'react';
+import {useLayoutEffect,useRef,useState,useSyncExternalStore,type PointerEvent,type KeyboardEvent} from 'react';
 import {ActionButton} from '@vanya/ui';
 import {ImagePlus,Printer,Minus,Plus,Trash2} from 'lucide-react';
 import type {EditorSession} from '../app/session';
@@ -10,6 +10,12 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
  const state=useSyncExternalStore(session.subscribe,session.getSnapshot);
  const svg=useRef<SVGSVGElement>(null);
  const drag=useRef<Gesture|null>(null);
+ const [scale,setScale]=useState(1);
+ useLayoutEffect(()=>{
+  const node=svg.current;if(!node)return;
+  const update=()=>{const width=node.getBoundingClientRect().width;if(width>0)setScale(width/210);};
+  update();const observer=new ResizeObserver(update);observer.observe(node);return()=>observer.disconnect();
+ },[]);
  const selected=state.sheet.find(p=>p.id===state.selected);
  function point(e:PointerEvent<SVGGElement>){
   const matrix=svg.current?.getScreenCTM();if(!matrix)return null;
@@ -45,25 +51,25 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
   <div className="print-workspace">
    <div className="print-sheet-area">
     <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист A4" data-testid="sheet">
-     <rect width="210" height="297" fill="var(--color-surface-raised)"/>
+     <rect width="210" height="297" fill="var(--print-paper)"/>
      {state.sheet.map((p,i)=>{
       const a=state.assets.find(a=>a.id===p.id);if(!a)return null;
       return <g key={p.id} role="button" tabIndex={0} aria-label={'Рисунок '+(i+1)} aria-pressed={state.selected===p.id} className="print-placement"
        data-testid={'placement-'+i} data-x={p.x} data-y={p.y} data-w={p.w} data-h={p.h}
        onPointerDown={e=>start(e,p)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={e=>key(e,p)} onFocus={()=>session.select(p.id)}>
        <image href={'data:'+a.mime+';base64,'+a.base64} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="none"/>
-       {state.selected===p.id&&<>
-        <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="none" stroke="currentColor" strokeWidth=".7" pointerEvents="none"/>
-        {p.w>=30&&p.h>=30&&<g data-resize="" data-testid="resize-handle" className="print-resize" aria-hidden="true">
-         <circle cx={p.x+p.w} cy={p.y+p.h} r={Math.min(16,p.w/3,p.h/3)} fill="transparent"/>
-         <circle cx={p.x+p.w} cy={p.y+p.h} r="3" fill="var(--color-surface-raised)" stroke="currentColor" strokeWidth=".7" pointerEvents="none"/>
-        </g>}
-       </>}
       </g>;
      })}
+     {selected&&<g aria-hidden="true">
+      <rect x={selected.x} y={selected.y} width={selected.w} height={selected.h} fill="none" stroke="var(--print-paper-ink)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" pointerEvents="none"/>
+      {selected.w*scale>=48&&selected.h*scale>=48&&<g data-resize="" data-testid="resize-handle" className="print-resize" onPointerDown={e=>start(e,selected)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+       <rect data-testid="resize-hit" x={Math.max(0,Math.min(210-48/scale,selected.x+selected.w-24/scale))} y={Math.max(0,Math.min(297-48/scale,selected.y+selected.h-24/scale))} width={48/scale} height={48/scale} fill="transparent"/>
+       <circle cx={selected.x+selected.w} cy={selected.y+selected.h} r={4/scale} fill="var(--print-paper)" stroke="var(--print-paper-ink)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" pointerEvents="none"/>
+      </g>}
+     </g>}
     </svg>
    </div>
-   <section className="print-inspector" aria-label="Размер рисунка">
+   <section className="print-inspector" data-empty={!selected} aria-label="Размер рисунка">
     {selected&&<>
      {state.sheet.length===2&&<div className="print-selection" aria-label="Выбор рисунка">
       {state.sheet.map((p,i)=><ActionButton key={p.id} size="md" className="print-touch" aria-label={'Выбрать рисунок '+(i+1)} aria-pressed={selected.id===p.id} disabled={busy} onClick={()=>session.select(p.id)}>{i+1}</ActionButton>)}
@@ -77,9 +83,9 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
     </>}
    </section>
    <section className="print-actions" aria-label="Действия с листом">
-    <div className="print-action-row">
-     {state.sheet.length<2&&<ActionButton size="md" className="print-touch" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>Добавить рисунок</ActionButton>}
-     {!!state.sheet.length&&<ActionButton size="md" className="print-touch" variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>{native?'Печать':'Сохранить PDF'}</ActionButton>}
+    <div className="print-action-row" data-empty={!state.sheet.length}>
+     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить рисунок" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{state.sheet.length?"Добавить":"Добавить рисунок"}</ActionButton>}
+     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>{native?'Печать':'Сохранить PDF'}</ActionButton>}
     </div>
     <p role="status" className="ui-type-caption print-status">{state.error?(messages[state.error]??'Действие не выполнено.'):state.status==='dialog_closed'?'Диалог печати закрыт.':state.status==='downloaded'?'PDF сформирован.':''}</p>
    </section>

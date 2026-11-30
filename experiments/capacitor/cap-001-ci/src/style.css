@@ -3,27 +3,37 @@
 
 /* Product geometry: paper projection, touch hit areas and responsive zones.
    Shared VUI colors, components, typography and feedback remain unchanged. */
-.print-shell{box-sizing:border-box;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--space-3,12px);overflow:auto}
+.print-shell{--print-paper:var(--color-white);--print-paper-ink:var(--color-black);box-sizing:border-box;height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(min-content,1fr);gap:var(--space-3,12px);overflow:auto}
 .print-header{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2,8px);flex-wrap:wrap}
 .print-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,20rem);grid-template-areas:"sheet inspector" "sheet actions";grid-template-rows:minmax(0,1fr) auto;gap:var(--space-3,12px);min-height:0}
 .print-sheet-area{grid-area:sheet;display:grid;place-items:center;min-width:0;min-height:160px;container-type:size}
 .print-sheet{display:block;width:min(100cqw,calc(100cqh * 210 / 297));height:auto;aspect-ratio:210/297;overflow:visible}
 .print-inspector{grid-area:inspector;align-self:center;min-height:48px;min-width:0}
 .print-selection,.print-size-row,.print-action-row{display:flex;align-items:center;justify-content:center;gap:var(--space-1,4px);flex-wrap:wrap}
-.print-size-row{flex-wrap:nowrap}
-.print-dimensions{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.print-size-row{display:grid;grid-template-columns:48px minmax(0,1fr) 48px 48px;gap:var(--space-1,4px)}
+.print-dimensions{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .print-touch{min-width:48px;min-height:48px;justify-content:center}
 .print-actions{grid-area:actions;min-width:0}
-.print-status{min-height:1.5em;margin:0;text-align:center}
+.print-action-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.print-action-row[data-empty="true"] .print-add{grid-column:1 / -1;justify-self:center}
+.print-submit{grid-column:2}
+.print-status{min-height:3em;margin:0;text-align:center}
 .print-placement{touch-action:none;cursor:grab}
 .print-placement:active{cursor:grabbing}
 .print-placement:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.print-resize{cursor:nwse-resize}
+.print-resize{cursor:nwse-resize;touch-action:none}
 @media(max-width:760px) and (orientation:portrait){
  .print-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"sheet" "inspector" "actions";grid-template-rows:minmax(160px,1fr) auto auto}
 }
 @media(max-width:420px){
  .print-size-row{gap:0}
+ .print-header{display:grid;gap:0}
+}
+@media(max-width:300px){
+ .print-size-row{grid-template-columns:repeat(3,minmax(48px,1fr))}
+ .print-dimensions{grid-column:1/-1;grid-row:1}
+ .print-action-row{grid-template-columns:minmax(0,1fr)}
+ .print-submit{grid-column:1}
 }
 @media(max-height:440px) and (orientation:landscape){
  .print-workspace{grid-template-columns:minmax(0,1fr) minmax(14rem,1fr)}

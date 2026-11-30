@@ -75,3 +75,25 @@ test('corner gesture adjusts width and preserves ratio',async({page})=>{
  const w=Number(await first.getAttribute('data-w')),h=Number(await first.getAttribute('data-h'));
  expect(w).toBeCloseTo(160,0);expect(h/w).toBeCloseTo(.75,5);
 });
+
+test('visual contract: actual Manrope glyphs, paper color, stable primary slot and 48px corner',async({page,context})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.evaluate(()=>document.fonts.ready);
+ const cdp=await context.newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
+ const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.print-header h1'});
+ const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+ expect(fonts.some(f=>f.familyName.includes('Manrope')&&f.isCustomFont&&f.glyphCount>0)).toBe(true);
+ await add(page);await expect(page.getByTestId('dimensions')).toBeVisible();
+ const hit=await page.getByTestId('resize-hit').boundingBox();expect(hit!.width).toBeCloseTo(48,0);expect(hit!.height).toBeCloseTo(48,0);
+ const print=page.getByRole('button',{name:'Сохранить PDF'});const before=await print.boundingBox();
+ await add(page);await expect(page.getByTestId('placement-1')).toBeVisible();
+ expect((await print.boundingBox())!.x).toBeCloseTo(before!.x,0);
+ await page.screenshot({path:'evidence/editor-phone-two.png'});
+ await page.evaluate(()=>document.documentElement.classList.add('dark'));
+ const paper=page.getByTestId('sheet').locator('rect').first();
+ expect(await paper.evaluate(node=>getComputedStyle(node).fill)).toBe('rgb(255, 255, 255)');
+ await page.screenshot({path:'evidence/editor-phone-dark.png'});
+ await page.setViewportSize({width:640,height:360});
+ await expect(print).toBeInViewport({ratio:1});
+ await page.screenshot({path:'evidence/editor-short-landscape.png'});
+});
