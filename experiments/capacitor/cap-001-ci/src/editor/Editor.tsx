@@ -85,7 +85,7 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
    <section className="print-actions" aria-label="Действия с листом">
     <div className="print-action-row" data-empty={!state.sheet.length}>
      {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить рисунок" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{state.sheet.length?"Добавить":"Добавить рисунок"}</ActionButton>}
-     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>{native?'Печать':'Сохранить PDF'}</ActionButton>}
+     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" aria-label={native?"Печать":"Сохранить PDF"} variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>{native?'Печать':'PDF'}</ActionButton>}
     </div>
     <p role="status" className="ui-type-caption print-status">{state.error?(messages[state.error]??'Действие не выполнено.'):state.status==='dialog_closed'?'Диалог печати закрыт.':state.status==='downloaded'?'PDF сформирован.':''}</p>
    </section>
