@@ -26,3 +26,7 @@ MainActivity владеет состоянием текущего изображ
 6. Принтер недоступен → системный статус; без автоматического повтора. Затем один лист на реальном принтере по подтверждению пользователя.
 
 Приватные материалы не публикуются.
+
+## Build recovery — 2026-11-30
+
+[Run #1](https://github.com/VanDalkvist/print-it/actions/runs/46398387647), job Android SDK: `sdkmanager: command not found`, exit 127; compile and APK skipped. Upstream [runner issue](https://github.com/actions/runner-images/issues/13674), [setup-android v4.0.3](https://github.com/android-actions/setup-android/blob/v4.0.3/action.yml). Main `7e1d3704c3c26c6ca3e1bb9cbc38c8158d6bc621`: explicit SDK setup and toolchain preflight. Manual-only policy remains. Fresh dispatch on main required; rerun old SHA would retain old workflow. Build and native runtime NOT_VERIFIED; no APK claim. [Design experiment](../experiments/design-001/README.md) separate from native implementation.
