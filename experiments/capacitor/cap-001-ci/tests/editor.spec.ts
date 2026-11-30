@@ -89,9 +89,15 @@ test('visual contract: actual Manrope glyphs, paper color, stable primary slot a
  await add(page);await expect(page.getByTestId('placement-1')).toBeVisible();
  expect((await print.boundingBox())!.x).toBeCloseTo(before!.x,0);
  await page.screenshot({path:'evidence/editor-phone-two.png'});
- await page.evaluate(()=>document.documentElement.classList.add('dark'));
  const paper=page.getByTestId('sheet').locator('rect').first();
- expect(await paper.evaluate(node=>getComputedStyle(node).fill)).toBe('rgb(255, 255, 255)');
+ const outline=page.getByTestId('sheet').locator('rect[vector-effect="non-scaling-stroke"]');
+ async function expectPhysicalPaper(){
+  expect(await paper.evaluate(node=>getComputedStyle(node).fill)).toBe('rgb(255, 255, 255)');
+  expect(await outline.evaluate(node=>getComputedStyle(node).stroke)).toBe('rgb(0, 0, 0)');
+ }
+ await expectPhysicalPaper();
+ await page.evaluate(()=>document.documentElement.classList.add('dark'));
+ await expectPhysicalPaper();
  await page.screenshot({path:'evidence/editor-phone-dark.png'});
  await page.setViewportSize({width:640,height:360});
  await expect(print).toBeInViewport({ratio:1});
