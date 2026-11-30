@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {validatePrint} from './print-contract.js';
+const a={width:210,height:297,left:8,top:13,right:9,bottom:11};
+const r={x:20,y:30,w:80,h:60};
+test('A4 and asymmetric margins accept fitting bounds',()=>assert.equal(validatePrint(a,[r]),'OK'));
+test('unsupported paper and landscape rejected',()=>{assert.equal(validatePrint({...a,width:216,height:279},[r]),'PAPER');assert.equal(validatePrint({...a,width:297,height:210},[r]),'PAPER')});
+test('all four margins checked',()=>{for(const p of [{...r,x:7},{...r,y:12},{...r,x:122},{...r,y:227}])assert.equal(validatePrint(a,[p]),'OUTSIDE')});
+test('invalid attributes and geometry rejected',()=>{assert.equal(validatePrint({...a,left:NaN},[r]),'INVALID');assert.equal(validatePrint({...a,left:-1},[r]),'INVALID');assert.equal(validatePrint(a,[{...r,w:0}]),'INVALID');assert.equal(validatePrint(a,[]),'INVALID')});
+test('exact boundary and rounded A4 dimensions accepted',()=>{assert.equal(validatePrint({...a,width:209.999,height:297.001},[{x:8,y:13,w:192,h:272}]),'OK')});

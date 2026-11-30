@@ -1,0 +1,2 @@
+# CAP-031-P — normalization minimum
+DECISION (static review only). Existing MainActivity.java uses ImageDecoder with software allocator, target longest edge 3500, worker and stale generation guard. ImageBounds has 5 JVM checks in docs/verification.md. Reuse this approach; add 20 MiB encoded cap, format/EXIF validation, aggregate decoded budget and asset lifetime. Preserve draft on import failure. Skip duplicate algorithm; real URI and pixel/EXIF test remains CAP-030. No new runtime implementation.

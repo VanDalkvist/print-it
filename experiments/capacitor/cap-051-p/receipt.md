@@ -1,0 +1,2 @@
+# CAP-051-P — viewport and gesture coordinates
+PASS (research only). TypeScript 5.8.3 strict, Node 22.16.0, 4/4. Wide/narrow projection, drag and resize deltas, invalid viewport. Negative control Math.max instead of Math.min failed 1/4, original restored. Module SHA256 1d14dca8c8ef7502b6153d525993aaf89d4cdc3a78366f927bd0c8e62ce8cfc4; test ada6107dfcc1e21ffcb6078e3342e201c8e781cbfa6e00c7dccd1303a576d1cf. Independent `sh run.sh`. Actual touch and WebView resize remain CAP-050. No separate gesture framework.
