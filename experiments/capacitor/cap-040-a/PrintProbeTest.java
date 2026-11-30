@@ -133,6 +133,40 @@ public class PrintProbeTest {
         }
     }
 
+    // Test-only DocumentsUI driver; select the named real document, never a preview action.
+    private static UiObject2 pickerFixture(UiDevice device,String name) {
+        UiObject2 item=device.findObject(By.text(name));
+        return item!=null?item:device.findObject(By.descStartsWith(name+","));
+    }
+    private void selectPickerFixture(UiDevice device,String name) throws Exception {
+        device.waitForIdle();
+        if(pickerFixture(device,name)==null){
+            device.wait(Until.hasObject(By.descStartsWith(name+",")),5000);
+        }
+        if(pickerFixture(device,name)==null){
+            capture(device,"editor-picker-initial");
+            UiObject2 roots=device.findObject(By.desc("Show roots"));
+            if(roots==null)roots=device.findObject(By.desc("Open navigation drawer"));
+            assertNotNull("document picker navigation absent",roots);roots.click();
+            device.waitForIdle();
+            BySelector drawerTitle=By.res("android","title").text("Downloads");
+            assertTrue("Downloads drawer title absent",device.wait(Until.hasObject(drawerTitle),10000));
+            UiObject2 downloads=device.findObject(drawerTitle);
+            assertNotNull("Downloads root absent",downloads);downloads.click();
+            device.waitForIdle();
+            device.wait(Until.hasObject(By.descStartsWith(name+",")),10000);
+        }
+        capture(device,"editor-import");
+        device.waitForIdle();
+        UiObject2 item=pickerFixture(device,name);
+        assertNotNull("actual named image fixture absent in picker",item);
+        // Grid rows expose the filename as content description and can have a preview overlay
+        // at the upper right. Derive a point inside the observed document tile, away from preview.
+        android.graphics.Rect bounds=item.getVisibleBounds();
+        assertTrue("document tile has no visible area",bounds.width()>0&&bounds.height()>0);
+        assertTrue("document selection tap failed",device.click(bounds.left+bounds.width()/4,bounds.top+3*bounds.height()/4));
+    }
+
     @Test public void editorImportAndSystemSave() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
@@ -144,18 +178,7 @@ public class PrintProbeTest {
             UiObject2 pick=device.wait(Until.findObject(By.text("Выбрать изображение")),20000);
             capture(device,"editor-entry");
             assertNotNull("editor import button absent",pick);pick.click();
-            UiObject2 pattern=device.wait(Until.findObject(By.text("print-it-pattern.png")),10000);
-            if(pattern==null){
-                capture(device,"editor-picker-initial");
-                UiObject2 roots=device.findObject(By.desc("Show roots"));
-                if(roots==null)roots=device.findObject(By.desc("Open navigation drawer"));
-                assertNotNull("document picker navigation absent",roots);roots.click();
-                UiObject2 downloads=device.wait(Until.findObject(By.text("Downloads")),10000);
-                assertNotNull("Downloads root absent",downloads);downloads.click();
-                pattern=device.wait(Until.findObject(By.text("print-it-pattern.png")),15000);
-            }
-            capture(device,"editor-import");
-            assertNotNull("actual image fixture absent in picker",pattern);pattern.click();
+            selectPickerFixture(device,"print-it-pattern.png");
             assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Изображений: 1 / 2")),30000));
             capture(device,"editor-sheet");
             UiObject2 print=device.wait(Until.findObject(By.text("Печать листа")),10000);
