@@ -1,0 +1,40 @@
+import {test,expect} from '@playwright/test';
+import {mkdir,readFile} from 'node:fs/promises';
+test('real images, immutable mm layout, rotation and independent PDF output',async({page})=>{
+ await page.setViewportSize({width:1024,height:768});
+ await page.goto('/?editor=1');
+ const fixture=Buffer.from((await readFile('fixtures/pattern.b64','utf8')).trim(),'base64');
+ async function add(){
+  const chooser=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Выбрать изображение'}).click();
+  await (await chooser).setFiles({name:'pattern.png',mimeType:'image/png',buffer:fixture});
+ }
+ await add();
+ const first=page.getByTestId('placement-0');
+ await expect(first).toHaveAttribute('data-w','80');
+ await expect(first).toHaveAttribute('data-h','60');
+ await page.getByRole('button',{name:'Увеличить на 1 см'}).click();
+ await first.focus();await first.press('ArrowDown');
+ await expect(first).toHaveAttribute('data-w','90');
+ await expect(first).toHaveAttribute('data-h','67.5');
+ await expect(first).toHaveAttribute('data-y','6');
+ await add();
+ const second=page.getByTestId('placement-1');
+ await expect(second).toHaveAttribute('data-x','100');
+ await expect(second).toHaveAttribute('data-y','5');
+ await expect(page.getByRole('button',{name:'Выбрать изображение'})).toBeDisabled();
+ await mkdir('evidence',{recursive:true});
+ await page.screenshot({path:'evidence/editor-landscape.png'});
+ await page.setViewportSize({width:768,height:1024});
+ await expect(first).toHaveAttribute('data-y','6');
+ await expect(first).toHaveAttribute('data-w','90');
+ await expect(second).toHaveAttribute('data-x','100');
+ await page.screenshot({path:'evidence/editor-portrait.png'});
+ const downloading=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Сохранить лист PDF'}).click();
+ await (await downloading).saveAs('evidence/editor-browser.pdf');
+ await expect(page.getByText('PDF сформирован.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Удалить изображение'}).click();
+ await expect(second).toHaveCount(0);
+ await expect(first).toHaveAttribute('data-w','90');
+});

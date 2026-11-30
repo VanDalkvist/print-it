@@ -1,2 +1,11 @@
 @import "@vanya/ui/tokens.css";
 @source "../node_modules/@vanya/ui/src";
+
+/* Product geometry only: physical paper and responsive arrangement. */
+.print-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,20rem);gap:var(--space-6,1.5rem);align-items:start;margin-top:1.5rem}
+.print-sheet-area{display:flex;justify-content:center;min-width:0}
+.print-sheet{display:block;width:100%;max-width:calc(75vh * 210 / 297);height:auto;aspect-ratio:210/297}
+.print-placement{touch-action:none;cursor:grab}
+.print-placement:active{cursor:grabbing}
+.print-placement:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:760px){.print-workspace{grid-template-columns:minmax(0,1fr)}.print-sheet{max-width:calc(60vh * 210 / 297)}}

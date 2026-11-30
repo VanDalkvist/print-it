@@ -1,38 +1,50 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ActionButton,type ActionButtonState} from '@vanya/ui';
-import {Capacitor} from '@capacitor/core';
+import {ActionButton,ActionLink,type ActionButtonState} from '@vanya/ui';
+import {Capacitor,registerPlugin} from '@capacitor/core';
 import {calibrationPdf} from './pdf';
-import {canPrintCalibration,printCalibration} from './calibration-print';
+import {createEditor} from './app/session';
+import {Editor} from './editor/Editor';
+import {renderSheet} from './pdf/render';
+import {createNativeImageSource,type NativeImagePort} from './import/native';
+import {createBrowserImageSource} from './import/browser';
+import {createNativePrintGateway,createBrowserPrintGateway,printCalibration,type NativePrintPort} from './print/gateway';
 import './style.css';
-function App(){
+
+function Calibration({native,savePdf}:{native:boolean;savePdf:()=>Promise<string>}){
  const [state,setState]=useState<ActionButtonState>('idle');
  const [message,setMessage]=useState('');
- const native=Capacitor.isNativePlatform();
- const printAvailable=canPrintCalibration();
  async function save(){
   if(state==='pending')return;
   setState('pending');
-  try{
-   const bytes=await calibrationPdf();
-   if(native){
-    if(printAvailable){await printCalibration(bytes);setMessage('Диалог печати закрыт.');}
-    else setMessage('PDF сформирован. Нативная печать проверяется отдельно.');
-   }
-   else{
-    const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes).buffer],{type:'application/pdf'}));
-    const link=document.createElement('a');link.href=url;link.download='calibration.pdf';link.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setMessage('PDF сформирован.');
-   }
-   setState('success');
-  }catch{setState('error');setMessage('Ошибка создания PDF.');}
+  try{setMessage(await savePdf());setState('success');}
+  catch{setState('error');setMessage('Ошибка создания PDF.');}
  }
  return <main className="min-h-screen bg-ground text-ink font-sans p-scene">
   <h1>Print It · проверка runtime</h1>
   <p>Эксперимент с синтетическим A4.</p>
-  <ActionButton variant="prominent" size="md" actionState={state} onClick={()=>void save()}>{native?(printAvailable?'Печать тестового PDF':'Сформировать PDF'):'Сохранить тестовый PDF'}</ActionButton>
+  <ActionButton variant="prominent" size="md" actionState={state} onClick={()=>void save()}>{native?'Печать тестового PDF':'Сохранить тестовый PDF'}</ActionButton>
   <p role="status">{message}</p>
+  <ActionLink href="?editor=1" size="md">Редактор листа</ActionLink>
  </main>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+// Composition root: select platform adapters once. No native plugin in domain or editor.
+const native=Capacitor.isNativePlatform();
+const printPort=native&&Capacitor.isPluginAvailable('CalibrationPrint')?registerPlugin<NativePrintPort>('CalibrationPrint'):null;
+const imagePort=native&&Capacitor.isPluginAvailable('ImageImport')?registerPlugin<NativeImagePort>('ImageImport'):null;
+const browserCalibration=createBrowserPrintGateway('calibration.pdf');
+const session=createEditor({
+ pick:native?(imagePort?createNativeImageSource(imagePort):async()=>{throw Error('image_import_unavailable');}):createBrowserImageSource(()=>crypto.randomUUID()),
+ render:renderSheet,
+ print:native?(printPort?createNativePrintGateway(printPort):async()=>{throw Error('print_unavailable');}):createBrowserPrintGateway('print-it-editor.pdf')
+});
+async function saveCalibration(){
+ const bytes=await calibrationPdf();
+ if(native){
+  if(!printPort)throw Error('calibration_print_unavailable');
+  await printCalibration(printPort,bytes);return 'Диалог печати закрыт.';
+ }
+ await browserCalibration({bytes,bounds:{left:20,top:30,right:170,bottom:190}});return 'PDF сформирован.';
+}
+const editor=new URLSearchParams(location.search).has('editor');
+createRoot(document.getElementById('root')!).render(editor?<Editor session={session} native={native}/>:<Calibration native={native} savePdf={saveCalibration}/>);

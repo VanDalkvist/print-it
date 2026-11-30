@@ -34,6 +34,10 @@ public class PrintProbeTest {
         assertFalse(ExactPrintAdapter.accepts(attrs(PrintAttributes.MediaSize.NA_LETTER, PrintAttributes.Margins.NO_MARGINS)));
         assertFalse(ExactPrintAdapter.accepts(attrs(PrintAttributes.MediaSize.ISO_A4.asLandscape(), PrintAttributes.Margins.NO_MARGINS)));
         assertFalse(ExactPrintAdapter.accepts(attrs(PrintAttributes.MediaSize.ISO_A4, new PrintAttributes.Margins(900,0,0,0))));
+        ExactPrintAdapter.Bounds editorBounds=new ExactPrintAdapter.Bounds(5,5,85,65);
+        assertTrue(ExactPrintAdapter.accepts(attrs(PrintAttributes.MediaSize.ISO_A4,new PrintAttributes.Margins(100,100,100,100)),editorBounds));
+        assertFalse(ExactPrintAdapter.accepts(attrs(PrintAttributes.MediaSize.ISO_A4,new PrintAttributes.Margins(300,0,0,0)),editorBounds));
+        try{new ExactPrintAdapter.Bounds(Double.NaN,0,1,1);fail("invalid bounds accepted");}catch(IllegalArgumentException expected){}
         File dst = new File(context.getFilesDir(),"adapter.pdf");
         for (int i=0; i<2; i++) {
             adapter.writeTo(new PageRange[]{PageRange.ALL_PAGES}, ParcelFileDescriptor.open(dst,
@@ -126,6 +130,39 @@ public class PrintProbeTest {
         } finally {
             capture(device,"bridge-final");
             device.pressBack();inst.runOnMainSync(activity::finish);
+        }
+    }
+
+    @Test public void editorImportAndSystemSave() throws Exception {
+        Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        assertNotNull(launch);
+        android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        UiDevice device=UiDevice.getInstance(inst);
+        try{
+            UiObject2 editor=device.wait(Until.findObject(By.text("Редактор листа")),30000);
+            assertNotNull("editor navigation absent",editor);editor.click();
+            UiObject2 pick=device.wait(Until.findObject(By.text("Выбрать изображение")),20000);
+            assertNotNull("editor import button absent",pick);pick.click();
+            UiObject2 pattern=device.wait(Until.findObject(By.text("print-it-pattern.png")),10000);
+            if(pattern==null){
+                UiObject2 roots=device.findObject(By.desc("Show roots"));
+                if(roots==null)roots=device.findObject(By.desc("Open navigation drawer"));
+                assertNotNull("document picker navigation absent",roots);roots.click();
+                UiObject2 downloads=device.wait(Until.findObject(By.text("Downloads")),10000);
+                assertNotNull("Downloads root absent",downloads);downloads.click();
+                pattern=device.wait(Until.findObject(By.text("print-it-pattern.png")),15000);
+            }
+            capture(device,"editor-import");
+            assertNotNull("actual image fixture absent in picker",pattern);pattern.click();
+            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Изображений: 1 / 2")),30000));
+            capture(device,"editor-sheet");
+            UiObject2 print=device.wait(Until.findObject(By.text("Печать листа")),10000);
+            assertNotNull("editor print action absent",print);print.click();
+            savePdf(device,"editor","print-it-editor.pdf");
+            assertTrue("editor dialog lifecycle not observed",device.wait(Until.hasObject(By.text("Диалог печати закрыт.")),20000));
+            capture(device,"editor-return");
+        }finally{
+            capture(device,"editor-final");device.pressBack();inst.runOnMainSync(activity::finish);
         }
     }
 }

@@ -25,6 +25,7 @@ jobs:
           sh experiments/capacitor/cap-010-p/run.sh
           sh experiments/capacitor/cap-051-p/run.sh
           sh experiments/capacitor/cap-041-p/run.sh
+          sh experiments/capacitor/cap-001-ci/run-session-tests.sh
   native-io-probes:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -87,6 +88,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pdf-oracle"
           "$RUNNER_TEMP/pdf-oracle/bin/pip" install reportlab==4.4.9 pillow==12.3.0
           "$RUNNER_TEMP/pdf-oracle/bin/python" -c 'import sys; from pathlib import Path; sys.path.insert(0,"../cap-020-p"); from probe import verify; verify(Path("evidence/calibration.pdf"))'
+          "$RUNNER_TEMP/pdf-oracle/bin/python" verify-editor-pdf.py evidence/editor-browser.pdf browser
       - name: VUI executable gate
         run: |
           ./node_modules/.bin/vui verify --project "$PWD" --mode react --json > ui-verification.json || { cat ui-verification.json; exit 1; }
