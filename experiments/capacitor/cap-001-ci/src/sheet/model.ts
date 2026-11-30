@@ -1,13 +1,13 @@
-type Placement=Readonly<{id:string;x:number;y:number;w:number;h:number}>;
-type Sheet=readonly Placement[];
-type ErrorCode='INVALID'|'UNKNOWN'|'DUPLICATE'|'LIMIT'|'NO_SPACE';
-type Result={ok:true;value:Sheet}|{ok:false;code:ErrorCode};
-type Asset=Readonly<{id:string;w:number;h:number}>;
-const fail=(code:ErrorCode):Result=>({ok:false,code});
+export type Placement=Readonly<{id:string;x:number;y:number;w:number;h:number}>;
+export type Sheet=readonly Placement[];
+export type SheetError='INVALID'|'UNKNOWN'|'DUPLICATE'|'LIMIT'|'NO_SPACE';
+export type Result={ok:true;value:Sheet}|{ok:false;code:SheetError};
+export type AssetGeometry=Readonly<{id:string;w:number;h:number}>;
+const fail=(code:SheetError):Result=>({ok:false,code});
 const success=(s:Sheet):Result=>({ok:true,value:Object.freeze(s.map(p=>Object.freeze({...p})))});
 const finite=(...ns:number[])=>ns.every(Number.isFinite);
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
-export function add(s:Sheet,a:Asset):Result{
+export function add(s:Sheet,a:AssetGeometry):Result{
  if(s.length>=2)return fail('LIMIT');
  if(!a.id||!finite(a.w,a.h)||a.w<=0||a.h<=0)return fail('INVALID');
  if(s.some(p=>p.id===a.id))return fail('DUPLICATE');
