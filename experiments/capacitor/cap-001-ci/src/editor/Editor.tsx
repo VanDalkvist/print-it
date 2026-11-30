@@ -38,7 +38,7 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
   <div className="print-workspace">
    <div className="print-sheet-area">
     <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист A4" data-testid="sheet">
-     <rect width="210" height="297" fill="white"/>
+     <rect width="210" height="297" fill="var(--color-surface-raised)"/>
      {state.sheet.map((p,i)=>{
       const a=state.assets.find(a=>a.id===p.id);if(!a)return null;
       return <g key={p.id} role="button" tabIndex={0} aria-label={'Изображение '+(i+1)} aria-pressed={state.selected===p.id} className="print-placement"
