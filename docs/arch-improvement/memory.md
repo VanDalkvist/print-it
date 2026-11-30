@@ -11,3 +11,6 @@
 - Cause: initial job scope omitted page composition.
 - Use next time: preserve mm-based geometry across preview and PDF; verify asymmetric margins, PDF bounds and measured paper size. Run native design gate before promoting the prototype.
 - Evidence: experiments/design-002/README.md; docs/architecture.md.
+
+## 2026-11-30 — verify source before generated packaging
+VUI source scope checks correctly reject generated Android web files. Run unchanged consumer gate on web source and compiled CSS before generating native artifacts, then independently compare packaged web bytes and permissions. Download real CI evidence before changing gates. Preserve distinction between JVM IO probes and actual Android callbacks. Evidence: run 46419312802, CAP-001-CI receipt.

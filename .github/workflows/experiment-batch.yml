@@ -25,6 +25,25 @@ jobs:
           sh experiments/capacitor/cap-010-p/run.sh
           sh experiments/capacitor/cap-051-p/run.sh
           sh experiments/capacitor/cap-041-p/run.sh
+  native-io-probes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Frozen PDF copy
+        working-directory: experiments/capacitor/cap-040-p
+        run: |
+          javac -d "$RUNNER_TEMP/print-classes" PdfCopy.java Test.java
+          java -cp "$RUNNER_TEMP/print-classes" Test calibration.pdf
+      - name: Bounded image input
+        working-directory: experiments/capacitor/cap-030-p2
+        run: |
+          javac -d "$RUNNER_TEMP/import-classes" BoundedImageInput.java Test.java
+          java -cp "$RUNNER_TEMP/import-classes" Test
   capacitor-smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -68,6 +87,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pdf-oracle"
           "$RUNNER_TEMP/pdf-oracle/bin/pip" install reportlab==4.4.9 pillow==12.3.0
           "$RUNNER_TEMP/pdf-oracle/bin/python" -c 'import sys; from pathlib import Path; sys.path.insert(0,"../cap-020-p"); from probe import verify; verify(Path("evidence/calibration.pdf"))'
+      - name: VUI executable gate
+        run: |
+          ./node_modules/.bin/vui verify --project "$PWD" --mode react --json > ui-verification.json || { cat ui-verification.json; exit 1; }
       - name: Build isolated Capacitor APK
         run: |
           ./node_modules/.bin/cap add android
@@ -83,8 +105,8 @@ jobs:
           ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk > ../evidence/apk-permissions.txt
           if grep -q 'android.permission.INTERNET' ../evidence/apk-permissions.txt; then echo 'Unexpected INTERNET permission'; exit 1; fi
-      - name: VUI executable gate
-        run: ./node_modules/.bin/vui verify --project "$PWD" --mode react --json > ui-verification.json
+      - name: Verify packaged web assets
+        run: python3 verify-packaged-assets.py dist android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

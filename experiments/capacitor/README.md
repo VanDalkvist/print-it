@@ -5,3 +5,5 @@ Experiment IDs CAP-000 walking skeleton, CAP-010 geometry, CAP-020 PDF, CAP-030 
 Batch 1 research receipts: [CAP-000-P](cap-000-p/receipt.md) BLOCKED, [CAP-010-P](cap-010-p/receipt.md) PASS (7 independent tests), [CAP-020-P](cap-020-p/receipt.md) PASS (reference geometry), [CAP-030-P](cap-030-p/receipt.md) FAIL adoption as-is. Each independent; no production status inferred. 
 
 Batch 2: [viewport](cap-051-p/receipt.md) PASS 4/4; [media](cap-041-p/receipt.md) PASS 5/5; [normalization](cap-031-p/receipt.md) reuse decision; [runtime](cap-001-ci/receipt.md) PREPARED, manual dispatch. Launch scripts/run-experiments-macos.sh; runner installs SDK/dependencies. No physical print. Probes independent, CI jobs independent; common PDF oracle source reused.
+
+Batch 3: [PDF copy](cap-040-p/receipt.md) PASS 5 groups; [bounded import](cap-030-p2/receipt.md) PASS 5 groups; archived PDF rechecked, VUI ordering repaired, fresh CI pending. Actual Android still open.
