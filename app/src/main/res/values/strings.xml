@@ -1,0 +1,14 @@
+<resources>
+    <string name="title">Распечатай!</string>
+    <string name="choose">Выбрать картинку</string>
+    <string name="print">Распечатать</string>
+    <string name="empty">Выбери картинку или поделись ею из другого приложения.</string>
+    <string name="link">Получена ссылка. Скачай картинку в исходном приложении, затем выбери её здесь.</string>
+    <string name="loading">Открываем картинку…</string>
+    <string name="ready">Картинка готова к печати.</string>
+    <string name="invalid">Не удалось открыть картинку. Выбери другой файл.</string>
+    <string name="no_picker">На устройстве нет приложения для выбора файла.</string>
+    <string name="no_print">Печать недоступна. Проверь настройки печати Android.</string>
+    <string name="preview">Предпросмотр картинки</string>
+    <string name="print_job">Print It</string>
+</resources>
