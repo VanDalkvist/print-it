@@ -4,9 +4,9 @@ import {ImagePlus,Printer,Minus,Plus,Trash2} from 'lucide-react';
 import type {EditorSession} from '../app/session';
 import type {Placement} from '../sheet/model';
 const cm=(mm:number)=>String(Math.round(mm)/10).replace('.',',');
-const messages:Record<string,string>={import_failed:'Не удалось открыть изображение.',invalid_image:'Формат изображения не поддерживается.',image_budget:'Изображения слишком большие для одного листа.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не удалось открыть печать.'};
+const messages:Record<string,string>={import_failed:'Не получилось открыть картинку.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
 type Gesture={id:string;pointer:number;mode:'move'|'resize';x:number;y:number;w:number;ratio:number;px:number;py:number};
-export function Editor({session,native}:{session:EditorSession;native:boolean}){
+export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>void}){
  const state=useSyncExternalStore(session.subscribe,session.getSnapshot);
  const svg=useRef<SVGSVGElement>(null);
  const drag=useRef<Gesture|null>(null);
@@ -43,14 +43,10 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
  }
  const maxWidth=selected?Math.max(10,Math.min(205-selected.x,(292-selected.y)*selected.w/selected.h)):10;
  const busy=!!state.busy;
- return <main className="print-shell bg-ground text-ink font-sans p-scene">
-  <header className="print-header">
-   <h1 className="ui-type-subheading">Лист для печати</h1>
-   <p className="ui-type-caption">A4 · 21 × 29,7 см</p>
-  </header>
+ return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
    <div className="print-sheet-area">
-    <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист A4" data-testid="sheet">
+    <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист" data-testid="sheet">
      <rect width="210" height="297" fill="var(--print-paper)"/>
      {state.sheet.map((p,i)=>{
       const a=state.assets.find(a=>a.id===p.id);if(!a)return null;
@@ -69,6 +65,7 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
      </g>}
     </svg>
    </div>
+   <div className="print-controls">
    <section className="print-inspector" data-empty={!selected} aria-label="Размер рисунка">
     {selected&&<>
      {state.sheet.length===2&&<div className="print-selection" aria-label="Выбор рисунка">
@@ -78,17 +75,19 @@ export function Editor({session,native}:{session:EditorSession;native:boolean}){
       <ActionButton size="md" className="print-touch" aria-label="Уменьшить на 1 см" disabled={busy||selected.w<=10.000001} onClick={()=>session.resize(selected.id,Math.max(10,selected.w-10))}><Minus aria-hidden="true"/></ActionButton>
       <span className="ui-type-subheading print-dimensions" data-testid="dimensions">{cm(selected.w)} × {cm(selected.h)} см</span>
       <ActionButton size="md" className="print-touch" aria-label="Увеличить на 1 см" disabled={busy||selected.w>=maxWidth-0.000001} onClick={()=>session.resize(selected.id,selected.w+10)}><Plus aria-hidden="true"/></ActionButton>
-      <ActionButton size="md" className="print-touch" aria-label="Удалить изображение" disabled={busy} onClick={()=>session.remove(selected.id)}><Trash2 aria-hidden="true"/></ActionButton>
+      <ActionButton size="md" className="print-touch" aria-label="Удалить картинку" disabled={busy} onClick={()=>session.remove(selected.id)}><Trash2 aria-hidden="true"/></ActionButton>
      </div>
     </>}
    </section>
    <section className="print-actions" aria-label="Действия с листом">
     <div className="print-action-row" data-empty={!state.sheet.length}>
-     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить рисунок" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{state.sheet.length?"Добавить":"Добавить рисунок"}</ActionButton>}
-     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" aria-label={native?"Печать":"Сохранить PDF"} variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>{native?'Печать':'PDF'}</ActionButton>}
+     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{state.sheet.length?"Добавить":"Добавить картинку"}</ActionButton>}
+     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" aria-label="Распечатать" variant="prominent" disabled={state.busy==='import'} actionState={state.busy==='print'?'pending':'idle'} onClick={()=>void session.print()}><Printer aria-hidden="true"/>Распечатать</ActionButton>}
     </div>
-    <p role="status" className="ui-type-caption print-status">{state.error?(messages[state.error]??'Действие не выполнено.'):state.status==='dialog_closed'?'Диалог печати закрыт.':state.status==='downloaded'?'PDF сформирован.':''}</p>
+    <p role="status" className="ui-type-caption print-status">{state.draftStatus==='save_failed'?'Не удалось сохранить лист.':state.draftStatus==='restore_failed'?'Не удалось открыть сохранённый лист.':state.error?(messages[state.error]??'Попробуй ещё раз.') :''}</p>
+    {state.draftStatus==='save_failed'&&<ActionButton size="md" className="print-touch" onClick={retrySave}>Попробовать ещё раз</ActionButton>}
    </section>
+   </div>
   </div>
  </main>;
 }

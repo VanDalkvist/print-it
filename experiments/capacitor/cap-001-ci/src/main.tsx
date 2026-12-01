@@ -4,6 +4,10 @@ import {ActionButton,ActionLink,type ActionButtonState} from '@vanya/ui';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {calibrationPdf} from './pdf';
 import {createEditor} from './app/session';
+import {decodeDraft} from './app/draft';
+import {attachAutosave} from './app/autosave';
+import {createDraftStore} from './storage/draft-store';
+import type {EditorPorts} from './app/contracts';
 import {Editor} from './editor/Editor';
 import {renderSheet} from './pdf/render';
 import {createNativeImageSource,type NativeImagePort} from './import/native';
@@ -36,11 +40,11 @@ const native=Capacitor.isNativePlatform();
 const printPort=native&&Capacitor.isPluginAvailable('CalibrationPrint')?registerPlugin<NativePrintPort>('CalibrationPrint'):null;
 const imagePort=native&&Capacitor.isPluginAvailable('ImageImport')?registerPlugin<NativeImagePort>('ImageImport'):null;
 const browserCalibration=createBrowserPrintGateway('calibration.pdf');
-const session=createEditor({
+const ports:EditorPorts={
  pick:native?(imagePort?createNativeImageSource(imagePort):async()=>{throw Error('image_import_unavailable');}):createBrowserImageSource(()=>crypto.randomUUID()),
  render:renderSheet,
  print:native?(printPort?createNativePrintGateway(printPort):async()=>{throw Error('print_unavailable');}):createBrowserPrintGateway('print-it-editor.pdf')
-});
+};
 async function saveCalibration(){
  const bytes=await calibrationPdf();
  if(native){
@@ -50,4 +54,14 @@ async function saveCalibration(){
  await browserCalibration({bytes,bounds:{left:20,top:30,right:170,bottom:190}});return 'PDF сформирован.';
 }
 const editor=!new URLSearchParams(location.search).has('calibration');
-createRoot(document.getElementById('root')!).render(editor?<Editor session={session} native={native}/>:<Calibration native={native} savePdf={saveCalibration}/>);
+const root=createRoot(document.getElementById('root')!);
+async function mountEditor(){
+ const store=createDraftStore(window.indexedDB);
+ let draft;let restoreFailed=false;
+ try{draft=decodeDraft(await store.load());}catch{restoreFailed=true;}
+ const session=createEditor(ports,draft);
+ if(restoreFailed)session.setDraftStatus('restore_failed');
+ const autosave=attachAutosave(session,store);
+ root.render(<Editor session={session} retrySave={autosave.retry}/>);
+}
+if(editor)void mountEditor();else root.render(<Calibration native={native} savePdf={saveCalibration}/>);

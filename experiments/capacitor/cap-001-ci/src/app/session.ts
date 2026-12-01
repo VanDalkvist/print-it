@@ -1,12 +1,10 @@
 import {add,move,resize,remove,type Sheet,type Result} from '../sheet/model';
-import type {EditorPorts,ImageAsset,PrintOutcome} from './contracts';
-export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:PrintOutcome|''}>;
-const limit=20*1024*1024;
-function validAsset(a:ImageAsset):boolean{
- return typeof a.id==='string'&&a.id.length>0&&Number.isInteger(a.w)&&Number.isInteger(a.h)&&a.w>0&&a.h>0&&Math.max(a.w,a.h)<=3500&&(a.mime==='image/png'||a.mime==='image/jpeg')&&typeof a.base64==='string'&&a.base64.length>0&&a.base64.length<=4*Math.ceil(limit/3)&&a.base64.length%4===0;
-}
-export function createEditor(ports:EditorPorts){
- let state:EditorState=Object.freeze({sheet:Object.freeze([]),assets:Object.freeze([]),selected:null,busy:null,error:'',status:''});
+import type {DraftSnapshot,EditorPorts,ImageAsset,PrintOutcome} from './contracts';
+import {validAsset} from './draft';
+export type DraftStatus='idle'|'saving'|'saved'|'save_failed'|'restore_failed';
+export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:PrintOutcome|'';draftStatus:DraftStatus}>;
+export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
+ let state:EditorState=Object.freeze({sheet:draft?.sheet??Object.freeze([]),assets:draft?.assets??Object.freeze([]),selected:draft?.selected??null,busy:null,error:'',status:'',draftStatus:draft?'saved':'idle'});
  const listeners=new Set<()=>void>();
  function update(patch:Partial<EditorState>){state=Object.freeze({...state,...patch});for(const listener of listeners)listener();}
  function change(result:Result,selected=state.selected){if(result.ok)update({sheet:result.value,selected,error:'',status:''});else update({error:result.code});}
@@ -29,6 +27,7 @@ export function createEditor(ports:EditorPorts){
   catch{update({error:'print_failed'});}finally{update({busy:null});}
  }
  return {getSnapshot:()=>state,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,print,
+ setDraftStatus:(draftStatus:DraftStatus)=>{if(state.draftStatus!==draftStatus)update({draftStatus});},
  select:(id:string)=>{if(!state.busy&&state.sheet.some(p=>p.id===id))update({selected:id});},
  move:(id:string,x:number,y:number)=>{if(!state.busy)change(move(state.sheet,id,x,y),id);},
  resize:(id:string,w:number)=>{if(!state.busy)change(resize(state.sheet,id,w),id);},

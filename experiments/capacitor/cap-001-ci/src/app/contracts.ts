@@ -9,3 +9,9 @@ export interface EditorPorts {
  render(sheet:Sheet,read:(id:string)=>ImageAsset|undefined):Promise<PrintDocument>;
  print(document:PrintDocument):Promise<PrintOutcome>;
 }
+
+export type DraftSnapshot=Readonly<{version:1;sheet:Sheet;assets:readonly ImageAsset[];selected:string|null}>;
+export interface DraftStore {
+ load():Promise<unknown>;
+ save(draft:DraftSnapshot):Promise<void>;
+}

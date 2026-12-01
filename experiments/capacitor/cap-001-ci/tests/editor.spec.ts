@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdir,readFile} from 'node:fs/promises';
 async function add(page:import('@playwright/test').Page){
  const chooser=page.waitForEvent('filechooser');
- await page.getByRole('button',{name:'Добавить рисунок'}).click();
+ await page.getByRole('button',{name:'Добавить картинку'}).click();
  const fixture=Buffer.from((await readFile('fixtures/pattern.b64','utf8')).trim(),'base64');
  await (await chooser).setFiles({name:'pattern.png',mimeType:'image/png',buffer:fixture});
 }
@@ -22,7 +22,7 @@ test('real images, half-sheet default, immutable mm layout, rotation and indepen
  const second=page.getByTestId('placement-1');
  await expect(second).toHaveAttribute('data-x','5');
  await expect(second).toHaveAttribute('data-y','155');
- await expect(page.getByRole('button',{name:'Добавить рисунок'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Добавить картинку'})).toHaveCount(0);
  await mkdir('evidence',{recursive:true});
  await page.screenshot({path:'evidence/editor-landscape.png'});
  await page.setViewportSize({width:768,height:1024});
@@ -31,18 +31,19 @@ test('real images, half-sheet default, immutable mm layout, rotation and indepen
  await expect(second).toHaveAttribute('data-y','155');
  await page.screenshot({path:'evidence/editor-portrait.png'});
  const downloading=page.waitForEvent('download');
- await page.getByRole('button',{name:'Сохранить PDF'}).click();
+ await page.getByRole('button',{name:'Распечатать'}).click();
  await (await downloading).saveAs('evidence/editor-browser.pdf');
- await expect(page.getByText('PDF сформирован.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Удалить изображение'}).click();
+ await expect(page.getByText('PDF сформирован.',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeEnabled();
+ await page.getByRole('button',{name:'Удалить картинку'}).click();
  await expect(second).toHaveCount(0);
  await expect(first).toHaveAttribute('data-w','190');
 });
 test('compact phone keeps essential controls visible, 48px targets and stable paper',async({page})=>{
  await page.setViewportSize({width:320,height:592});
  await page.goto('/');
- const pick=page.getByRole('button',{name:'Добавить рисунок'});
- const print=page.getByRole('button',{name:'Сохранить PDF'});
+ const pick=page.getByRole('button',{name:'Добавить картинку'});
+ const print=page.getByRole('button',{name:'Распечатать'});
  await expect(pick).toBeInViewport({ratio:1});
  await expect(pick).toHaveAttribute('data-variant','prominent');
  await expect(print).toHaveCount(0);
@@ -53,7 +54,7 @@ test('compact phone keeps essential controls visible, 48px targets and stable pa
  await expect(print).toBeInViewport({ratio:1});
  await expect(pick).toBeInViewport({ratio:1});
  await expect(print).toHaveAttribute('data-variant','prominent');
- for(const name of ['Уменьшить на 1 см','Увеличить на 1 см','Удалить изображение','Добавить рисунок','Сохранить PDF']){
+ for(const name of ['Уменьшить на 1 см','Увеличить на 1 см','Удалить картинку','Добавить картинку','Распечатать']){
   const button=page.getByRole('button',{name});await expect(button).toBeInViewport({ratio:1});
   const box=await button.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(48);expect(box!.height).toBeGreaterThanOrEqual(48);
  }
@@ -62,7 +63,8 @@ test('compact phone keeps essential controls visible, 48px targets and stable pa
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
  const paper=await page.getByTestId('sheet').boundingBox();
  const download=page.waitForEvent('download');await print.click();await download;
- await expect(page.getByText('PDF сформирован.',{exact:true})).toBeVisible();
+ await expect(page.getByText('PDF сформирован.',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeEnabled();
  expect(await page.getByTestId('sheet').boundingBox()).toEqual(paper);
  await page.screenshot({path:'evidence/editor-narrow-loaded.png'});
 });
@@ -80,12 +82,12 @@ test('visual contract: actual Manrope glyphs, paper color, stable primary slot a
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  await page.evaluate(()=>document.fonts.ready);
  const cdp=await context.newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
- const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.print-header h1'});
+ const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.print-add'});
  const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
  expect(fonts.some(f=>f.familyName.includes('Manrope')&&f.isCustomFont&&f.glyphCount>0)).toBe(true);
  await add(page);await expect(page.getByTestId('dimensions')).toBeVisible();
  const hit=await page.getByTestId('resize-hit').boundingBox();expect(hit!.width).toBeCloseTo(48,0);expect(hit!.height).toBeCloseTo(48,0);
- const print=page.getByRole('button',{name:'Сохранить PDF'});const before=await print.boundingBox();
+ const print=page.getByRole('button',{name:'Распечатать'});const before=await print.boundingBox();
  await add(page);await expect(page.getByTestId('placement-1')).toBeVisible();
  expect((await print.boundingBox())!.x).toBeCloseTo(before!.x,0);
  await page.screenshot({path:'evidence/editor-phone-two.png'});
@@ -102,4 +104,26 @@ test('visual contract: actual Manrope glyphs, paper color, stable primary slot a
  await page.setViewportSize({width:640,height:360});
  await expect(print).toBeInViewport({ratio:1});
  await page.screenshot({path:'evidence/editor-short-landscape.png'});
+});
+
+test('child-facing copy and atomic local draft survive reload, edits and deletion',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.getByRole('heading')).toHaveCount(0);
+ await expect(page.getByText('A4 · 21 × 29,7 см',{exact:true})).toHaveCount(0);
+ await add(page);await page.getByRole('button',{name:'Увеличить на 1 см'}).click();
+ const first=page.getByTestId('placement-0');await first.focus();await first.press('ArrowDown');
+ const shell=page.locator('[data-draft-state]');await expect(shell).toHaveAttribute('data-draft-state','saved');
+ await page.reload();await expect(first).toHaveAttribute('data-w','190');await expect(first).toHaveAttribute('data-y','6');
+ await expect(first.locator('image')).toHaveAttribute('href',/^data:image\/png;base64,/);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
+ await expect(page.getByRole('button',{name:/PDF/i})).toHaveCount(0);
+ await add(page);await expect(page.getByTestId('placement-1')).toHaveAttribute('data-y','155');
+ await expect(shell).toHaveAttribute('data-draft-state','saved');
+ await page.reload();await expect(page.getByTestId('placement-1')).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await expect(shell).toHaveAttribute('data-draft-state','saved');await page.reload();
+ await expect(page.getByTestId('placement-0')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Распечатать'})).toHaveCount(0);
 });

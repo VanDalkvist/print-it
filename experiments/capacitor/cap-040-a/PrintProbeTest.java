@@ -119,7 +119,7 @@ public class PrintProbeTest {
         android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         UiDevice device=UiDevice.getInstance(inst);
         try {
-            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Лист для печати")),30000));
+            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Добавить картинку")),30000));
             inst.runOnMainSync(()->{
                 android.webkit.WebView web=((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView();
                 web.loadUrl(android.net.Uri.parse(web.getUrl()).buildUpon().clearQuery().appendQueryParameter("calibration","1").build().toString());
@@ -172,33 +172,59 @@ public class PrintProbeTest {
         assertTrue("document selection tap failed",device.click(bounds.left+bounds.width()/4,bounds.top+3*bounds.height()/4));
     }
 
+    private static void assertInitialSize(UiDevice device) {
+        assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Рисунок 1")),30000));
+        // WebView may expose one text node or several adjacent glyph runs.
+        BySelector inspector=By.text("Размер рисунка");
+        assertTrue("size inspector absent",device.wait(Until.hasObject(inspector),10000));
+        device.waitForIdle();
+        UiObject2 size=device.findObject(inspector);
+        assertNotNull("size inspector absent",size);
+        boolean exact=size.hasObject(By.text("18 × 13,5 см"));
+        boolean fragments=size.hasObject(By.text("18")) && size.hasObject(By.text(" × "))
+            && size.hasObject(By.text("13,5")) && size.hasObject(By.text(" см"));
+        assertTrue("initial physical size differs from 18 × 13,5 см",exact||fragments);
+    }
+    private void awaitDraftCommit(android.app.Activity activity) throws Exception {
+        long deadline=android.os.SystemClock.elapsedRealtime()+20000;
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> state=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().evaluateJavascript(
+                "document.querySelector('[data-draft-state]')?.getAttribute('data-draft-state')",
+                value->{state.set(value);latch.countDown();}));
+            assertTrue("draft state evaluation timeout",latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            if("\"saved\"".equals(state.get()))return;
+            android.os.SystemClock.sleep(100);
+        }
+        fail("draft transaction never committed");
+    }
+
     @Test public void editorImportAndSystemSave() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
         android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         UiDevice device=UiDevice.getInstance(inst);
         try{
-            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Лист для печати")),30000));
-            UiObject2 pick=device.wait(Until.findObject(By.text("Добавить рисунок")),20000);
+            assertTrue("editor entry unavailable",device.wait(Until.hasObject(By.text("Добавить картинку")),30000));
+            UiObject2 pick=device.wait(Until.findObject(By.text("Добавить картинку")),20000);
             capture(device,"editor-entry");
             assertNotNull("editor import button absent",pick);pick.click();
             selectPickerFixture(device,"print-it-pattern.png");
-            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Рисунок 1")),30000));
-            // WebView may expose one text node or several adjacent glyph runs.
-            BySelector inspector=By.text("Размер рисунка");
-            assertTrue("size inspector absent",device.wait(Until.hasObject(inspector),10000));
-            device.waitForIdle();
-            UiObject2 size=device.findObject(inspector);
-            assertNotNull("size inspector absent",size);
-            boolean exact=size.hasObject(By.text("18 × 13,5 см"));
-            boolean fragments=size.hasObject(By.text("18")) && size.hasObject(By.text(" × "))
-                && size.hasObject(By.text("13,5")) && size.hasObject(By.text(" см"));
-            assertTrue("initial physical size differs from 18 × 13,5 см",exact||fragments);
+            assertInitialSize(device);
             capture(device,"editor-sheet");
-            UiObject2 print=device.wait(Until.findObject(By.text("Печать")),10000);
+            awaitDraftCommit(activity);
+            inst.runOnMainSync(activity::finish);
+            inst.waitForIdleSync();
+            activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            assertInitialSize(device);
+            capture(device,"editor-restored");
+            UiObject2 print=device.wait(Until.findObject(By.text("Распечатать")),10000);
             assertNotNull("editor print action absent",print);print.click();
             savePdf(device,"editor","print-it-editor.pdf");
-            assertTrue("editor dialog lifecycle not observed",device.wait(Until.hasObject(By.text("Диалог печати закрыт.")),20000));
+            UiObject2 returned=device.wait(Until.findObject(By.text("Распечатать")),20000);
+            assertNotNull("editor did not return",returned);
+            assertTrue("editor print action still pending",returned.wait(Until.enabled(true),20000));
             capture(device,"editor-return");
         }finally{
             capture(device,"editor-final");device.pressBack();inst.runOnMainSync(activity::finish);

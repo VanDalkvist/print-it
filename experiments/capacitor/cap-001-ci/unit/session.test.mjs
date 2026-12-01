@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createEditor} from '../dist/app/session.js';
+import {decodeDraft} from '../dist/app/draft.js';
+import {attachAutosave} from '../dist/app/autosave.js';
 const fixture=(id,w=8,h=6)=>({id,w,h,mime:'image/png',base64:'aGVsbG8='});
 function harness(outcomes){
  const calls=[];
@@ -31,4 +33,35 @@ test('one in-flight import and two-asset limit; repeated print blocked',async()=
 test('aggregate pixel budget rejects additional image without changing draft',async()=>{
  const {editor}=harness([{status:'asset',asset:fixture('a',3500,3500)},{status:'asset',asset:fixture('b',3500,3500)}]);
  await editor.pick();await editor.pick();assert.equal(editor.getSnapshot().sheet.length,1);assert.equal(editor.getSnapshot().error,'image_budget');
+});
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+test('autosave serializes edits and restores latest committed draft, never transient status',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);
+ const writes=[],pending=[];
+ attachAutosave(editor,{load:async()=>undefined,save:d=>{writes.push(d);return new Promise(resolve=>pending.push(resolve));}});
+ await editor.pick();assert.equal(writes.length,1);
+ editor.move('a',20,30);editor.resize('a',100);
+ assert.equal(writes.length,1);pending.shift()();await tick();
+ assert.equal(writes.length,2);assert.deepEqual(writes[1].sheet[0],{id:'a',x:20,y:30,w:100,h:75});
+ pending.shift()();await tick();assert.equal(editor.getSnapshot().draftStatus,'saved');
+ const saved=decodeDraft(structuredClone(writes[1]));
+ const restored=createEditor({pick:async()=>({status:'cancelled'}),render:async()=>{throw Error('unused')},print:async()=>{throw Error('unused')}},saved);
+ assert.deepEqual(restored.getSnapshot().sheet,editor.getSnapshot().sheet);assert.equal(restored.getSnapshot().selected,'a');
+ assert.equal(restored.getSnapshot().busy,null);assert.equal(restored.getSnapshot().status,'');
+ await editor.print();assert.equal(writes.length,2);
+ editor.remove('a');assert.equal(writes.length,3);assert.deepEqual(writes[2].assets,[]);assert.deepEqual(writes[2].sheet,[]);
+ pending.shift()();await tick();assert.equal(editor.getSnapshot().draftStatus,'saved');
+});
+test('save failure is explicit, retry saves the current snapshot',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);let failures=1,committed;
+ const autosave=attachAutosave(editor,{load:async()=>undefined,save:async d=>{if(failures-- >0)throw Error('quota');committed=d;}});
+ await editor.pick();await tick();assert.equal(editor.getSnapshot().draftStatus,'save_failed');
+ autosave.retry();await tick();assert.equal(editor.getSnapshot().draftStatus,'saved');assert.equal(committed.sheet[0].id,'a');
+});
+test('restore rejects invalid coordinates, selection, orphaned and duplicate assets',()=>{
+ const valid={version:1,sheet:[{id:'a',x:5,y:5,w:180,h:135}],assets:[fixture('a')],selected:'a'};
+ assert.deepEqual(decodeDraft(valid),valid);
+ for(const draft of [{...valid,version:2},{...valid,selected:'b'},{...valid,assets:[]},{...valid,sheet:[{...valid.sheet[0],x:NaN}]},{...valid,sheet:[{...valid.sheet[0],h:100}]},{...valid,assets:[fixture('a'),fixture('a')],sheet:[valid.sheet[0],valid.sheet[0]]}])assert.throws(()=>decodeDraft(draft));
+ assert.equal(decodeDraft(undefined),undefined);
 });
