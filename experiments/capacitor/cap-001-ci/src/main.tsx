@@ -12,7 +12,7 @@ import {Editor} from './editor/Editor';
 import {renderInWorker} from './pdf/worker-renderer';
 import {createNativeImageSource,type NativeImagePort} from './import/native';
 import {createBrowserImageSource} from './import/browser';
-import {createNativePrintGateway,createBrowserPrintGateway,printCalibration,type NativePrintPort} from './print/gateway';
+import {createNativePrintGateway,createBrowserPrintGateway,createPrintJobWatcher,printCalibration,type NativePrintPort} from './print/gateway';
 import '@fontsource/manrope/400.css';
 import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/600.css';
@@ -43,6 +43,7 @@ const browserCalibration=createBrowserPrintGateway('calibration.pdf');
 const ports:EditorPorts={
  pick:native?(imagePort?createNativeImageSource(imagePort):async()=>{throw Error('image_import_unavailable');}):createBrowserImageSource(()=>crypto.randomUUID()),
  render:renderInWorker,
+ watchPrintJob:printPort?createPrintJobWatcher(printPort):undefined,
  print:native?(printPort?createNativePrintGateway(printPort):async()=>{throw Error('print_unavailable');}):createBrowserPrintGateway('print-it-editor.pdf')
 };
 async function saveCalibration(){

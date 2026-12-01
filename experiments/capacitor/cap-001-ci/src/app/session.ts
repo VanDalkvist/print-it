@@ -1,10 +1,10 @@
 import {add,move,resize,remove,type Sheet,type Result} from '../sheet/model';
-import type {DraftSnapshot,EditorPorts,ImageAsset,PrintOutcome} from './contracts';
+import {printActive,type DraftSnapshot,type EditorPorts,type ImageAsset,type PrintState} from './contracts';
 import {validAsset} from './draft';
 export type DraftStatus='idle'|'saving'|'saved'|'save_failed'|'restore_failed';
-export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:PrintOutcome|'';draftStatus:DraftStatus;canUndo:boolean}>;
+export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:'dialog_closed'|'downloaded'|'';printState:PrintState;draftStatus:DraftStatus;canUndo:boolean}>;
 export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
- let state:EditorState=Object.freeze({sheet:draft?.sheet??Object.freeze([]),assets:draft?.assets??Object.freeze([]),selected:draft?.selected??null,busy:null,error:'',status:'',draftStatus:draft?'saved':'idle',canUndo:false});
+ let state:EditorState=Object.freeze({sheet:draft?.sheet??Object.freeze([]),assets:draft?.assets??Object.freeze([]),selected:draft?.selected??null,busy:null,error:'',status:'',printState:'idle',draftStatus:draft?'saved':'idle',canUndo:false});
  const listeners=new Set<()=>void>();
  function update(patch:Partial<EditorState>){state=Object.freeze({...state,...patch});for(const listener of listeners)listener();}
  const history:DraftSnapshot[]=[];
@@ -14,7 +14,7 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
   const retained=()=>[...new Set(history.flatMap(d=>d.assets))].reduce((n,a)=>n+a.base64.length,0);
   while(history.length>12||(history.length>1&&retained()>64*1024*1024))history.shift();
  }
- function edit(patch:Partial<EditorState>){remember();update({...patch,canUndo:history.length>0,error:'',status:''});}
+ function edit(patch:Partial<EditorState>){remember();update({...patch,canUndo:history.length>0,error:'',status:'',printState:state.printState==='completed'?'idle':state.printState});}
  function change(result:Result,selected=state.selected){
   if(!result.ok){update({error:result.code});return;}
   const changed=result.value.some((p,i)=>{const q=state.sheet[i];return !q||p.id!==q.id||p.x!==q.x||p.y!==q.y||p.w!==q.w||p.h!==q.h;});
@@ -23,7 +23,7 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
  function undo(){
   if(state.busy)return;
   const previous=history.pop();if(!previous)return;
-  update({sheet:previous.sheet,assets:previous.assets,selected:previous.selected,canUndo:history.length>0,error:'',status:''});
+  update({sheet:previous.sheet,assets:previous.assets,selected:previous.selected,canUndo:history.length>0,error:'',status:'',printState:state.printState==='completed'?'idle':state.printState});
  }
  async function pick(){
   if(state.busy||state.sheet.length>=2)return;
@@ -38,12 +38,29 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
   }catch{update({error:'import_failed'});}finally{update({busy:null});}
  }
  async function print(){
-  if(state.busy||!state.sheet.length)return;
-  const {sheet,assets}=state;update({busy:'print',error:'',status:''});
-  try{const doc=await ports.render(sheet,id=>assets.find(a=>a.id===id));const status=await ports.print(doc);if(status!=='dialog_closed'&&status!=='downloaded')throw Error('invalid outcome');update({status});}
-  catch{update({error:'print_failed'});}finally{update({busy:null});}
+  if(state.busy||!state.sheet.length||state.printState!=='idle')return;
+  const {sheet,assets}=state;update({busy:'print',error:'',status:'',printState:'preparing'});
+  let receipt:Awaited<ReturnType<EditorPorts['print']>>|undefined;
+  try{
+   const doc=await ports.render(sheet,id=>assets.find(a=>a.id===id));
+   update({printState:'dialog'});
+   receipt=await ports.print(doc);
+   if(receipt==='downloaded')update({status:'downloaded',printState:'idle'});
+   else if(receipt==='dialog_closed')update({status:'dialog_closed',printState:'unknown'});
+   else if(receipt?.status==='dialog_closed'&&typeof receipt.jobId==='string'&&receipt.jobId){
+    update({status:'dialog_closed',printState:ports.watchPrintJob?'checking':'unknown'});
+   }else throw Error('invalid outcome');
+  }catch{update({printState:'failed'});}finally{update({busy:null});}
+  if(receipt&&typeof receipt==='object'&&receipt.jobId&&ports.watchPrintJob&&state.printState==='checking'){
+   try{
+    const terminal=await ports.watchPrintJob(receipt.jobId,printState=>{if(printActive(state.printState))update({printState});});
+    update({printState:terminal});
+   }catch{update({printState:'unknown'});}
+  }
  }
  return {getSnapshot:()=>state,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,print,undo,
+ dismissPrintStatus:()=>{if(!printActive(state.printState))update({printState:'idle'});},
+ deselect:()=>{if(!state.busy&&state.selected!==null)update({selected:null});},
  setDraftStatus:(draftStatus:DraftStatus)=>{if(state.draftStatus!==draftStatus)update({draftStatus});},
  select:(id:string)=>{if(!state.busy&&state.selected!==id&&state.sheet.some(p=>p.id===id))update({selected:id});},
  move:(id:string,x:number,y:number)=>{if(!state.busy)change(move(state.sheet,id,x,y),id);},

@@ -19,6 +19,9 @@ public final class CalibrationPrintPlugin extends Plugin {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PluginCall active;
     private boolean destroyed;
+    private PrintJob trackedJob;
+    private String trackedToken;
+    private boolean activeCalibration;
 
     @PluginMethod
     public void open(PluginCall call) {
@@ -46,7 +49,7 @@ public final class CalibrationPrintPlugin extends Plugin {
     private void openOnUi(PluginCall call,byte[] pdf,ExactPrintAdapter.Bounds bounds,boolean calibration) {
         if(destroyed||getActivity().isFinishing()){call.reject("Activity unavailable");return;}
         if(active!=null){call.reject("Print dialog busy");return;}
-        active=call;
+        active=call;activeCalibration=calibration;
         final android.app.Activity activity=getActivity();
         try {
             io.execute(()->{
@@ -70,11 +73,19 @@ public final class CalibrationPrintPlugin extends Plugin {
         try{
             PrintManager manager=(PrintManager)activity.getSystemService(Context.PRINT_SERVICE);
             if(manager==null)throw new IOException("print_service");
+            if(!calibration){
+                for(PrintJob existing:manager.getPrintJobs()){
+                    int state=existing.getInfo().getState();
+                    if(state==PrintJobInfo.STATE_QUEUED||state==PrintJobInfo.STATE_STARTED||state==PrintJobInfo.STATE_BLOCKED)
+                        throw new IOException("existing_print_job");
+                }
+            }
             PrintJob job=manager.print(calibration?"print-it-bridge":"print-it-editor",adapter,new PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .setResolution(new PrintAttributes.Resolution("probe","probe",300,300)).build());
             if(job==null)throw new IOException("print_job");
+            if(!calibration){trackedJob=job;trackedToken=java.util.UUID.randomUUID().toString();}
         }catch(IOException|RuntimeException e){failActive(call);}
     }
     private void finish(PluginCall call) {
@@ -82,7 +93,30 @@ public final class CalibrationPrintPlugin extends Plugin {
         active=null;
         JSObject result=new JSObject();
         result.put("status","dialog_closed");
+        if(!activeCalibration&&trackedToken!=null)result.put("jobId",trackedToken);
         call.resolve(result);
+    }
+    @PluginMethod public void jobStatus(PluginCall call){
+        android.app.Activity activity=getActivity();
+        if(activity==null){call.reject("Activity unavailable");return;}
+        activity.runOnUiThread(()->{
+            String state="unknown";
+            try{
+                if(!destroyed&&trackedJob!=null&&trackedToken!=null&&trackedToken.equals(call.getString("jobId"))){
+                    PrintJobInfo info=trackedJob.getInfo();
+                    if(info!=null)switch(info.getState()){
+                        case PrintJobInfo.STATE_CREATED:state="created";break;
+                        case PrintJobInfo.STATE_QUEUED:state="queued";break;
+                        case PrintJobInfo.STATE_STARTED:state="started";break;
+                        case PrintJobInfo.STATE_BLOCKED:state="blocked";break;
+                        case PrintJobInfo.STATE_COMPLETED:state="completed";break;
+                        case PrintJobInfo.STATE_FAILED:state="failed";break;
+                        case PrintJobInfo.STATE_CANCELED:state="canceled";break;
+                    }
+                }
+            }catch(RuntimeException ignored){}
+            JSObject result=new JSObject();result.put("state",state);call.resolve(result);
+        });
     }
     @Override protected void handleOnDestroy(){
         destroyed=true;active=null;io.shutdown();

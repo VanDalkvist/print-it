@@ -105,3 +105,6 @@ Owner reports completing actual installed Android tablet → print dialog → ph
 
 ## Contextual composition follow-up
 Owner requested fewer controls/text and better icon-led composition. See [EXP-DESIGN-004](../../experiments/design-004/README.md). Reference-backed candidate, no runtime changes; actual child test and status probe pending.
+
+## Batch 11 Paper First v2 and print job state
+Owner-approved design-004. Bounded change: top icon toolbar, native modal delete confirmation, direct selection and deselection, no numbered row, one action slot. No change to PDF geometry, autosave transaction, worker or gesture preview. Native public PrintJobInfo state, UUID token bound to exact returned job, separate foreground watcher and session print read model, active-job guard, unknown fallback and terminal acknowledgment without duplicate submission. Documented Android API states: https://developer.android.com/reference/android/print/PrintJobInfo and https://developer.android.com/reference/android/print/PrintManager.html. New pure job lifecycle/deselection tests, browser contextual control and confirmation screenshot, native job terminal receipt before preserved independent PDF oracle. Source implementation only; CI and physical printer state semantics pending. No production promotion.

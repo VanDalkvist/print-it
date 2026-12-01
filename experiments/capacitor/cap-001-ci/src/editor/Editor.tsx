@@ -1,9 +1,11 @@
 import {useLayoutEffect,useRef,useState,useSyncExternalStore,type PointerEvent,type KeyboardEvent} from 'react';
 import {ActionButton} from '@vanya/ui';
-import {ImagePlus,Printer,Minus,Plus,Trash2,Undo2} from 'lucide-react';
+import {ImagePlus,Printer,Minus,Plus,Trash2,Undo2,Clock,Check,CircleAlert,X} from 'lucide-react';
 import type {EditorSession} from '../app/session';
+import {printActive,type PrintState} from '../app/contracts';
 import {move as movePlacement,resize as resizePlacement,type Placement,type Sheet} from '../sheet/model';
 import {PreviewImage} from './PreviewImage';
+const printLabels:Record<PrintState,string>={idle:'Распечатать',preparing:'Готовлю…',dialog:'Выбери принтер',checking:'Ждём…',created:'Ждём…',queued:'Ждём…',started:'Печатаю…',blocked:'Проверь принтер',completed:'Готово!',failed:'Не получилось',canceled:'Отменено',unknown:'Проверь лист'};
 const cm=(mm:number)=>String(Math.round(mm)/10).replace('.',',');
 const messages:Record<string,string>={import_failed:'Не получилось открыть картинку.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
 type Gesture={id:string;pointer:number;mode:'move'|'resize';x:number;y:number;w:number;ratio:number;px:number;py:number;matrix:DOMMatrix;sheet:Sheet;frame:number|null;next:Placement|null};
@@ -15,6 +17,8 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
  const [preview,setPreview]=useState<Placement|null>(null);
  const [dragging,setDragging]=useState(false);
  const [confirmId,setConfirmId]=useState<string|null>(null);
+ const confirmDialog=useRef<HTMLDialogElement>(null);
+ useLayoutEffect(()=>{const dialog=confirmDialog.current;if(confirmId&&dialog&&!dialog.open)dialog.showModal();else if(!confirmId&&dialog?.open)dialog.close();},[confirmId]);
  useLayoutEffect(()=>()=>{const d=drag.current;if(d?.frame!=null)cancelAnimationFrame(d.frame);},[]);
  useLayoutEffect(()=>{
   const node=svg.current;if(!node)return;
@@ -59,11 +63,17 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
  }
  const maxWidth=selected?Math.max(10,Math.min(205-selected.x,(292-selected.y)*selected.w/selected.h)):10;
  const busy=!!state.busy||dragging;
- return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} className="print-shell bg-ground text-ink font-sans p-scene">
+ const printing=printActive(state.printState),printLabel=printLabels[state.printState];
+ const PrintIcon=state.printState==='completed'?Check:state.printState==='failed'||state.printState==='blocked'||state.printState==='unknown'?CircleAlert:state.printState==='canceled'?X:['checking','queued','created'].includes(state.printState)?Clock:Printer;
+ return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} data-print-state={state.printState} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
+   <div className="print-toolbar" aria-label="Изменения">
+    <ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Отменить действие" disabled={busy||!state.canUndo} onClick={()=>session.undo()}><Undo2 aria-hidden="true"/></ActionButton>
+    {selected&&<ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Удалить картинку" disabled={busy} onClick={()=>setConfirmId(selected.id)}><Trash2 aria-hidden="true"/></ActionButton>}
+   </div>
    <div className="print-sheet-area">
     <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист" data-testid="sheet">
-     <rect width="210" height="297" fill="var(--print-paper)"/>
+     <rect width="210" height="297" fill="var(--print-paper)" onPointerDown={()=>{if(!busy&&!confirming)session.deselect();}}/>
      {placements.map((p,i)=>{
       const a=state.assets.find(a=>a.id===p.id);if(!a)return null;
       return <g key={p.id} role="button" tabIndex={0} aria-label={'Рисунок '+(i+1)} aria-pressed={state.selected===p.id} className="print-placement"
@@ -84,9 +94,6 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
    <div className="print-controls">
    <section className="print-inspector" data-empty={!selected} aria-label="Размер рисунка">
     {selected&&<>
-     {state.sheet.length===2&&<div className="print-selection" aria-label="Выбор рисунка">
-      {state.sheet.map((p,i)=><ActionButton key={p.id} size="md" className="print-touch" aria-label={'Выбрать рисунок '+(i+1)} aria-pressed={selected.id===p.id} disabled={busy||confirming} onClick={()=>session.select(p.id)}>{i+1}</ActionButton>)}
-     </div>}
      <div className="print-size-row">
       <ActionButton size="md" className="print-touch" aria-label="Уменьшить на 1 см" disabled={busy||confirming||selected.w<=10.000001} onClick={()=>session.resize(selected.id,Math.max(10,selected.w-10))}><Minus aria-hidden="true"/></ActionButton>
       <span className="ui-type-subheading print-dimensions" data-testid="dimensions">{cm(selected.w)} × {cm(selected.h)} см</span>
@@ -94,24 +101,23 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
      </div>
     </>}
    </section>
-   {(selected||state.canUndo)&&<div className="print-history-row" aria-label="Изменения">
-    {confirming?<><span className="ui-type-compact">Удалить картинку?</span>
-     <ActionButton size="md" className="print-touch" onClick={()=>setConfirmId(null)}>Оставить</ActionButton>
-     <ActionButton size="md" className="print-touch" variant="prominent" aria-label="Подтвердить удаление" onClick={()=>{session.remove(selected!.id);setConfirmId(null);}}>Удалить</ActionButton>
-    </>:<>
-     <ActionButton size="md" className="print-touch" aria-label="Отменить действие" disabled={busy||!state.canUndo} onClick={()=>{session.undo();setConfirmId(null);}}><Undo2 aria-hidden="true"/>Отменить</ActionButton>
-     {selected&&<ActionButton size="md" className="print-touch" aria-label="Удалить картинку" disabled={busy} onClick={()=>setConfirmId(selected.id)}><Trash2 aria-hidden="true"/>Удалить</ActionButton>}
-    </>}
-   </div>}
    <section className="print-actions" aria-label="Действия с листом">
-    <div className="print-action-row" data-empty={!state.sheet.length}>
-     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant={state.sheet.length?'text':'prominent'} disabled={state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{state.sheet.length?"Добавить":"Добавить картинку"}</ActionButton>}
-     {!!state.sheet.length&&<ActionButton size="md" className="print-touch print-submit" aria-label="Распечатать" variant="prominent" disabled={state.busy==='import'||dragging||confirming} actionState={state.busy==='print'?'pending':'idle'} statusLabel="Готовлю к печати…" onClick={()=>void session.print()}><Printer aria-hidden="true"/>Распечатать</ActionButton>}
+    <div className="print-action-row" data-empty={!state.sheet.length&&state.printState==='idle'}>
+     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant={state.sheet.length||state.printState!=='idle'?'text':'prominent'} disabled={state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{!state.sheet.length&&state.printState==='idle'?'Добавить картинку':null}</ActionButton>}
+     {(!!state.sheet.length||state.printState!=='idle')&&<ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printLabel} variant="prominent" disabled={state.busy==='import'||dragging||confirming} actionState={state.printState==='preparing'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}><PrintIcon aria-hidden="true"/>{printLabel}</ActionButton>}
     </div>
-    <p role="status" className="ui-type-caption print-status">{state.busy==='print'?'Готовлю к печати…':state.draftStatus==='save_failed'?'Не удалось сохранить лист.':state.draftStatus==='restore_failed'?'Не удалось открыть сохранённый лист.':state.error?(messages[state.error]??'Попробуй ещё раз.') :''}</p>
+    <span className="sr-only" role="status">{state.printState==='idle'?'':printLabel}</span>
+    <p role="status" className="ui-type-caption print-status">{state.draftStatus==='save_failed'?'Не удалось сохранить лист.':state.draftStatus==='restore_failed'?'Не удалось открыть сохранённый лист.':state.error?(messages[state.error]??'Попробуй ещё раз.') :''}</p>
     {state.draftStatus==='save_failed'&&<ActionButton size="md" className="print-touch" onClick={retrySave}>Попробовать ещё раз</ActionButton>}
    </section>
    </div>
   </div>
+  <dialog ref={confirmDialog} className="print-confirm bg-ground text-ink" aria-label="Удалить картинку?" onCancel={()=>setConfirmId(null)}>
+   <p className="ui-type-subheading">Удалить картинку?</p>
+   <div className="print-confirm-actions">
+    <ActionButton size="md" className="print-touch" variant="prominent" autoFocus onClick={()=>setConfirmId(null)}>Оставить</ActionButton>
+    <ActionButton size="md" className="print-touch" aria-label="Подтвердить удаление" onClick={()=>{if(confirmId)session.remove(confirmId);setConfirmId(null);}}>Удалить</ActionButton>
+   </div>
+  </dialog>
  </main>;
 }

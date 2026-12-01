@@ -85,3 +85,20 @@ test('undo produces an autosaved snapshot and ignores in-flight print',async()=>
  assert.equal(writes.at(-1).assets[0].id,'a');assert.equal(writes.at(-1).sheet[0].w,180);
  const printing=editor.print();editor.undo();await printing;assert.equal(editor.getSnapshot().sheet.length,1);
 });
+
+test('job tracking outlives system dialog, blocks duplicate submission, allows edits, terminal acknowledgment does not print',async()=>{
+ let calls=0,report,finish;
+ const editor=createEditor({pick:async()=>({status:'asset',asset:fixture('a')}),render:async()=>({bytes:new Uint8Array([1]),bounds:{left:5,top:5,right:185,bottom:140}}),print:async()=>{calls++;return {status:'dialog_closed',jobId:'job-a'}},watchPrintJob:(id,cb)=>{assert.equal(id,'job-a');report=cb;return new Promise(resolve=>finish=resolve);}});
+ await editor.pick();const job=editor.print();assert.equal(editor.getSnapshot().printState,'preparing');await tick();
+ assert.equal(editor.getSnapshot().busy,null);assert.equal(editor.getSnapshot().printState,'checking');report('queued');
+ await editor.print();assert.equal(calls,1);editor.resize('a',100);assert.equal(editor.getSnapshot().printState,'queued');
+ report('blocked');assert.equal(editor.getSnapshot().printState,'blocked');editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'blocked');
+ report('started');finish('completed');await job;assert.equal(editor.getSnapshot().printState,'completed');
+ await editor.print();assert.equal(calls,1);editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'idle');
+});
+test('closed dialog without receipt remains unknown, deselection survives draft decode',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);await editor.pick();editor.deselect();const {sheet,assets,selected}=editor.getSnapshot();
+ assert.equal(decodeDraft({version:1,sheet,assets,selected}).selected,null);
+ await editor.print();assert.equal(editor.getSnapshot().printState,'unknown');
+ editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'idle');
+});

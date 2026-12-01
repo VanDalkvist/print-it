@@ -200,6 +200,24 @@ public class PrintProbeTest {
         fail("draft transaction never committed");
     }
 
+    private void awaitTrackedPrintState(android.app.Activity activity) throws Exception {
+        long deadline=android.os.SystemClock.elapsedRealtime()+30000;
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> state=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().evaluateJavascript(
+                "document.querySelector('[data-print-state]')?.getAttribute('data-print-state')",
+                value->{state.set(value);latch.countDown();}));
+            assertTrue("print state evaluation timeout",latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            if(java.util.Arrays.asList("\"completed\"","\"canceled\"","\"unknown\"").contains(state.get())){
+                android.util.Log.i("PrintItProbe","tracked print terminal "+state.get());return;
+            }
+            assertNotEquals("print preparation failed","\"failed\"",state.get());
+            android.os.SystemClock.sleep(250);
+        }
+        fail("print job did not return terminal state");
+    }
+
     @Test public void editorImportAndSystemSave() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
@@ -222,9 +240,7 @@ public class PrintProbeTest {
             UiObject2 print=device.wait(Until.findObject(By.text("Распечатать")),10000);
             assertNotNull("editor print action absent",print);print.click();
             savePdf(device,"editor","print-it-editor.pdf");
-            UiObject2 returned=device.wait(Until.findObject(By.text("Распечатать")),20000);
-            assertNotNull("editor did not return",returned);
-            assertTrue("editor print action still pending",returned.wait(Until.enabled(true),20000));
+            awaitTrackedPrintState(activity);
             capture(device,"editor-return");
         }finally{
             capture(device,"editor-final");device.pressBack();inst.runOnMainSync(activity::finish);

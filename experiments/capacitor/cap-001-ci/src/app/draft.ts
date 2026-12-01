@@ -25,6 +25,5 @@ export function decodeDraft(value:unknown):DraftSnapshot|undefined{
   used.add(p.id);return Object.freeze({id:p.id,x:p.x,y:p.y,w:p.w,h:p.h});
  }));
  if(d.selected!==null&&(typeof d.selected!=='string'||!used.has(d.selected)))throw Error('invalid_selection');
- if(sheet.length&&d.selected===null)throw Error('missing_selection');
  return Object.freeze({version:1,sheet,assets,selected:d.selected});
 }

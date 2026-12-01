@@ -149,7 +149,7 @@ test('wallpaper is bundled, decorative, and print label fits on every target scr
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   if(width===768){
    const paper=await page.getByTestId('sheet').boundingBox();const controls=await page.locator('.print-controls').boundingBox();
-   expect(paper!.width).toBeGreaterThan(510);expect(controls!.y).toBeGreaterThanOrEqual(paper!.y+paper!.height-1);
+   expect(paper!.width).toBeGreaterThan(460);expect(controls!.y).toBeGreaterThanOrEqual(paper!.y+paper!.height-1);
   }
  }
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'evidence/editor-wallpaper-phone.png'});
@@ -189,4 +189,19 @@ test('large image drag previews without draft writes, one undo per gesture, prot
  await expect(shell).toHaveAttribute('data-draft-state','saved');
  await page.reload();await expect(placement).toHaveAttribute('data-y','5');
  await expect(image).toHaveAttribute('href',/^blob:/);
+});
+
+test('contextual controls select directly, safe confirm dialog, no numbered controls',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');await add(page);await add(page);
+ const first=page.getByTestId('placement-0'),second=page.getByTestId('placement-1');
+ await expect(second).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:/Выбрать рисунок/})).toHaveCount(0);
+ await first.locator('image').click();await expect(first).toHaveAttribute('aria-pressed','true');
+ const undo=page.getByRole('button',{name:'Отменить действие'}),trash=page.getByRole('button',{name:'Удалить картинку'}),plus=page.getByRole('button',{name:'Увеличить на 1 см'});
+ const a=await trash.boundingBox(),b=await plus.boundingBox();expect(a!.y+a!.height).toBeLessThan(b!.y);
+ await expect(undo).toBeInViewport({ratio:1});await trash.click();await expect(page.getByRole('dialog',{name:'Удалить картинку?'})).toBeVisible();
+ await page.screenshot({path:'evidence/editor-delete-confirm.png'});
+ await page.getByRole('button',{name:'Оставить'}).click();await expect(first).toHaveCount(1);
+ await page.getByTestId('sheet').locator('rect').first().click({position:{x:1,y:1}});await expect(trash).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
+ await page.screenshot({path:'evidence/editor-contextual.png'});
 });
