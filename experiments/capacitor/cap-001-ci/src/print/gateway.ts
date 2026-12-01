@@ -47,9 +47,10 @@ export function createBrowserPrintGateway(filename:string){
 const jobStates:readonly PrintJobState[]=['created','queued','started','blocked','completed','failed','canceled','unknown'];
 export function createPrintJobWatcher(port:NativePrintPort){
  return async (jobId:string,report:(state:PrintJobState)=>void):Promise<PrintJobState>=>{
-  const deadline=Date.now()+10*60_000;let previous:PrintJobState|undefined;let missing=0;
-  while(Date.now()<deadline){
+  let remaining=10*60_000;let previous:PrintJobState|undefined;let missing=0;
+  while(remaining>0){
    if(document.visibilityState==='visible'){
+    remaining-=1000;
     let state:PrintJobState;
     try{const result=await port.jobStatus({jobId});state=jobStates.includes(result.state)?result.state:'unknown';}catch{state='unknown';}
     if(state==='unknown'){if(++missing>=3)return 'unknown';}

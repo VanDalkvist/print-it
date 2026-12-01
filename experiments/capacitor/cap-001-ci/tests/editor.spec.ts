@@ -195,7 +195,7 @@ test('contextual controls select directly, safe confirm dialog, no numbered cont
  await page.setViewportSize({width:390,height:844});await page.goto('/');await add(page);await add(page);
  const first=page.getByTestId('placement-0'),second=page.getByTestId('placement-1');
  await expect(second).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:/Выбрать рисунок/})).toHaveCount(0);
- await first.locator('image').click();await expect(first).toHaveAttribute('aria-pressed','true');
+ await expect(first.locator('image')).toHaveAttribute('href',/^blob:/);await first.locator('image').click();await expect(first).toHaveAttribute('aria-pressed','true');
  const undo=page.getByRole('button',{name:'Отменить действие'}),trash=page.getByRole('button',{name:'Удалить картинку'}),plus=page.getByRole('button',{name:'Увеличить на 1 см'});
  const a=await trash.boundingBox(),b=await plus.boundingBox();expect(a!.y+a!.height).toBeLessThan(b!.y);
  await expect(undo).toBeInViewport({ratio:1});await trash.click();await expect(page.getByRole('dialog',{name:'Удалить картинку?'})).toBeVisible();
