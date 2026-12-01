@@ -7,29 +7,32 @@
 .print-shell{--print-paper:#fff;--print-paper-ink:#000;--print-hit:48px;position:relative;isolation:isolate;box-sizing:border-box;height:100dvh;min-height:0;display:grid;grid-template-rows:minmax(min-content,1fr);overflow:auto}
 .print-shell::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:url("./editor/assets/love-wallpaper.svg");background-repeat:repeat;background-position:center;background-size:540px auto;opacity:.36;z-index:0}
 .dark .print-shell::before{filter:invert(1) hue-rotate(180deg);opacity:.28}
-.print-workspace{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(17rem,20rem);grid-template-areas:"toolbar toolbar" "sheet controls";grid-template-rows:auto minmax(160px,1fr);gap:var(--space-3,12px);min-height:0}
-.print-toolbar{grid-area:toolbar;display:flex;justify-content:space-between;align-items:center;min-height:var(--print-hit)}
+.print-workspace{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(17rem,20rem);grid-template-areas:"sheet controls";grid-template-rows:minmax(160px,1fr);gap:var(--space-3,12px);min-height:0}
+.print-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1,4px);align-items:stretch}
+.print-toolbar>.print-touch{min-width:0;width:100%;white-space:nowrap}
 .print-sheet-area{grid-area:sheet;display:grid;place-items:center;min-width:0;min-height:160px;container-type:size}
 .print-sheet{display:block;width:min(100cqw,calc(100cqh * 210 / 297));height:auto;aspect-ratio:210/297;overflow:visible}
-.print-controls{grid-area:controls;container-type:inline-size;display:flex;flex-direction:column;align-self:center;gap:var(--space-3,12px);min-width:0}
+.print-controls{grid-area:controls;container-type:inline-size;display:flex;flex-direction:column;align-self:center;gap:var(--space-1,4px);min-width:0}
 .print-inspector{min-height:var(--print-hit);min-width:0}
-.print-inspector[data-empty="true"]{visibility:hidden}
+.print-inspector[data-empty="true"] .print-dimensions{color:var(--ink-soft)}
 .print-selection,.print-size-row{display:flex;align-items:center;justify-content:center;gap:var(--space-1,4px);flex-wrap:wrap}
 .print-size-row{display:grid;grid-template-columns:var(--print-hit) minmax(0,1fr) var(--print-hit);gap:var(--space-1,4px)}
 .print-dimensions{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .print-touch{min-width:var(--print-hit);min-height:var(--print-hit);height:auto;justify-content:center;overflow-wrap:anywhere}
 .print-confirm{max-width:min(90vw,26rem);padding:var(--space-4,16px);margin:auto}
 .print-confirm-actions{display:flex;justify-content:space-between;gap:var(--space-2,8px);flex-wrap:wrap}
-.print-actions{min-width:0}
+.print-actions{min-width:0;border-top:1px solid var(--line);padding-top:var(--space-2,8px)}
 .print-action-row{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2,8px);align-items:stretch}
 .print-action-row>.print-touch{width:100%;min-width:0;min-height:var(--print-hit);white-space:normal;text-align:center}
+.print-add[data-variant="text"]{box-shadow:inset 0 0 0 1px var(--ink-soft)}
+.print-add-balance{width:1em;height:1em;flex:none}
 .print-status{min-height:2.5em;margin:0;text-align:center}
 .print-placement{touch-action:none;cursor:grab}
 .print-placement:active{cursor:grabbing}
 .print-placement:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .print-resize{cursor:nwse-resize;touch-action:none}
 @media(orientation:portrait){
- .print-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"toolbar" "sheet" "controls";grid-template-rows:auto minmax(160px,1fr) auto}
+ .print-workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"sheet" "controls";grid-template-rows:minmax(160px,1fr) auto}
  .print-controls{width:min(100%,30rem);justify-self:center}
 }
 @media(min-width:600px) and (min-height:600px){

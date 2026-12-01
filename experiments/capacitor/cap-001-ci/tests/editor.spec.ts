@@ -46,7 +46,7 @@ test('compact phone keeps essential controls visible, 48px targets and stable pa
  const pick=page.getByRole('button',{name:'Добавить картинку'});
  const print=page.getByRole('button',{name:'Распечатать'});
  await expect(pick).toBeInViewport({ratio:1});
- await expect(pick).toHaveAttribute('data-variant','prominent');
+ await expect(pick).toHaveAttribute('data-variant','text');
  await expect(print).toBeVisible();
  await expect(print).toBeDisabled();
  await mkdir('evidence',{recursive:true});
@@ -202,7 +202,7 @@ test('contextual controls select directly, safe confirm dialog, no numbered cont
  await expect(undo).toBeInViewport({ratio:1});await trash.click();await expect(page.getByRole('dialog',{name:'Удалить картинку?'})).toBeVisible();
  await page.screenshot({path:'evidence/editor-delete-confirm.png'});
  await page.getByRole('button',{name:'Оставить'}).click();await expect(first).toHaveCount(1);
- await page.getByTestId('sheet').locator('rect').first().click({position:{x:1,y:1}});await expect(trash).toHaveCount(0);
+ await page.getByTestId('sheet').locator('rect').first().click({position:{x:1,y:1}});await expect(trash).toBeDisabled();
  await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
  await page.screenshot({path:'evidence/editor-contextual.png'});
 });
@@ -228,7 +228,8 @@ test('both primary buttons keep their geometry from empty to one/two drawings, d
  const pick=page.getByRole('button',{name:'Добавить картинку'});
  const print=page.locator('.print-submit');
  const paper=page.getByTestId('sheet');
- const anchors=async()=>Promise.all([pick.boundingBox(),print.boundingBox(),paper.boundingBox()]);
+ const edits=['Отменить действие','Удалить картинку','Уменьшить на 1 см','Увеличить на 1 см'].map(name=>page.getByRole('button',{name,exact:true}));
+ const anchors=async()=>Promise.all([pick.boundingBox(),print.boundingBox(),paper.boundingBox(),...edits.map(x=>x.boundingBox())]);
  const baseline=await anchors();
  expect(baseline.every(Boolean)).toBe(true);
  const [a,b]=baseline;expect(a!.x).toBeCloseTo(b!.x,1);expect(a!.width).toBeCloseTo(b!.width,1);expect(a!.height).toBeCloseTo(b!.height,1);
@@ -248,23 +249,27 @@ test('both primary buttons keep their geometry from empty to one/two drawings, d
    expect(offset).toBeLessThanOrEqual(1);
   }
  }
- await expect(pick).toBeEnabled();await expect(print).toBeDisabled();await stable();
+ await expect(pick).toBeEnabled();await expect(print).toBeDisabled();for(const edit of edits)await expect(edit).toBeDisabled();await stable();
  await mkdir('evidence',{recursive:true});await page.screenshot({path:'evidence/editor-actions-empty.png'});
  // Observe the real file chooser pending state before selecting an image.
  const chooser=page.waitForEvent('filechooser');await pick.click();await expect(pick).toHaveAttribute('aria-busy','true');await stable();
  const fixture=Buffer.from((await readFile('fixtures/pattern.b64','utf8')).trim(),'base64');
  await (await chooser).setFiles({name:'pattern.png',mimeType:'image/png',buffer:fixture});
- await expect(page.getByTestId('placement-0')).toBeVisible();await expect(print).toBeEnabled();await stable();
+ await expect(page.getByTestId('placement-0')).toBeVisible();await expect(print).toBeEnabled();for(const edit of edits)await expect(edit).toBeEnabled();await stable();
  await page.screenshot({path:'evidence/editor-actions-one.png'});
  await add(page);await expect(page.getByTestId('placement-1')).toBeVisible();await expect(pick).toBeDisabled();await stable();
  await page.screenshot({path:'evidence/editor-actions-two.png'});
+ await paper.locator('rect').first().click({position:{x:1,y:1}});
+ for(const edit of edits.slice(1))await expect(edit).toBeDisabled();await stable();
+ await page.screenshot({path:'evidence/editor-actions-deselected.png'});
+ await page.getByTestId('placement-1').focus();await expect(edits[1]).toBeEnabled();await stable();
  await page.getByRole('button',{name:'Удалить картинку'}).click();
  await page.getByRole('button',{name:'Подтвердить удаление'}).click();
  await expect(page.getByTestId('placement-1')).toHaveCount(0);await expect(pick).toBeEnabled();await stable();
  await page.getByRole('button',{name:'Отменить действие'}).click();await expect(pick).toBeDisabled();await stable();
  // Observe actual browser print state transitions with the real renderer.
  await page.evaluate(()=>{
-  const main=document.querySelector('[data-print-state]')!,nodes=['.print-add','.print-submit','[data-testid="sheet"]'].map(s=>document.querySelector(s)!);
+  const main=document.querySelector('[data-print-state]')!,nodes=['.print-add','.print-submit','[data-testid="sheet"]','.print-toolbar button:nth-child(1)','.print-toolbar button:nth-child(2)','.print-size-row button:first-child','.print-size-row button:last-child'].map(s=>document.querySelector(s)!);
   const observations:{state:string;rects:{x:number;y:number;width:number;height:number}[]}[]=[];
   const observe=()=>observations.push({state:main.getAttribute('data-print-state')!,rects:nodes.map(n=>{const {x,y,width,height}=n.getBoundingClientRect();return {x,y,width,height};})});
   observe();new MutationObserver(observe).observe(main,{attributes:true,attributeFilter:['data-print-state']});
@@ -276,4 +281,21 @@ test('both primary buttons keep their geometry from empty to one/two drawings, d
  expect(transitions.some(x=>x.state==='preparing')).toBe(true);
  for(const entry of transitions)for(let i=0;i<entry.rects.length;i++)for(const k of ['x','y','width','height'] as const)
   expect(Math.abs(entry.rects[i][k]-baseline[i]![k])).toBeLessThanOrEqual(1);
+});
+
+test('full dock stays in order and visible on phone and tablet',async({page})=>{
+ await page.goto('/');await add(page);
+ const names=['Отменить действие','Удалить картинку','Уменьшить на 1 см','Увеличить на 1 см','Добавить картинку','Распечатать'];
+ const controls=names.map(name=>page.getByRole('button',{name,exact:true}));
+ for(const [width,height] of [[320,592],[390,844],[768,1024],[1024,768],[640,360]]){
+  await page.setViewportSize({width,height});
+  for(const c of controls){await expect(c).toBeInViewport({ratio:1});const r=await c.boundingBox();expect(r!.height).toBeGreaterThanOrEqual(width>=600&&height>=600?64:48);}
+  const [undo,del,minus,plus,addButton,print]=await Promise.all(controls.map(c=>c.boundingBox()));
+  expect(undo!.y).toBeCloseTo(del!.y,1);expect(minus!.y).toBeCloseTo(plus!.y,1);
+  expect(del!.y+del!.height).toBeLessThan(minus!.y);expect(plus!.y+plus!.height).toBeLessThan(addButton!.y);expect(addButton!.y+addButton!.height).toBeLessThan(print!.y);
+  const sheet=(await page.getByTestId('sheet').boundingBox())!;
+  if(height>width)expect(sheet.y+sheet.height).toBeLessThanOrEqual(undo!.y);
+  else expect(sheet.x+sheet.width).toBeLessThanOrEqual(undo!.x);
+  await page.screenshot({path:'evidence/editor-dock-'+width+'x'+height+'.png'});
+ }
 });

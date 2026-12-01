@@ -248,25 +248,41 @@ public class PrintProbeTest {
         }
     }
 
-    private void clearEditor(UiDevice device,android.app.Activity activity) throws Exception {
-        boolean changed=false;
-        for(int i=0;i<2;i++){
-            UiObject2 drawing=device.findObject(By.desc("Рисунок 1"));
-            if(drawing==null)drawing=device.findObject(By.text("Рисунок 1"));
-            if(drawing==null)break;
-            drawing.click();
-            UiObject2 remove=device.wait(Until.findObject(By.desc("Удалить картинку")),5000);
-            if(remove==null)remove=device.findObject(By.text("Удалить картинку"));
-            assertNotNull("delete action absent",remove);remove.click();
-            UiObject2 confirm=device.wait(Until.findObject(By.desc("Подтвердить удаление")),10000);
-            if(confirm==null)confirm=device.findObject(By.text("Удалить"));
-            assertNotNull("delete confirmation absent",confirm);confirm.click();changed=true;device.waitForIdle();
-            awaitDraftCommit(activity);
+    // Fixture isolation only: clear the real local draft transaction, then reload.
+    // The share delivery itself still uses Android intents and asserts the live editor.
+    private void resetShareFixture(UiDevice device,android.app.Activity activity) throws Exception {
+        java.util.concurrent.CountDownLatch started=new java.util.concurrent.CountDownLatch(1);
+        inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().evaluateJavascript(
+            "window.__shareFixtureReset='pending'; indexedDB.deleteDatabase('print-it-draft').onsuccess=()=>{window.__shareFixtureReset='done'}; 'started'",
+            value->started.countDown()));
+        assertTrue("fixture reset evaluation timeout",started.await(5,java.util.concurrent.TimeUnit.SECONDS));
+        long deadline=android.os.SystemClock.elapsedRealtime()+15000;
+        boolean cleared=false;
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> state=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().evaluateJavascript(
+                "window.__shareFixtureReset",v->{state.set(v);latch.countDown();}));
+            assertTrue(latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            if("\"done\"".equals(state.get())){cleared=true;break;}
+            android.os.SystemClock.sleep(100);
         }
-        assertTrue("draft not empty",device.wait(Until.hasObject(By.text("Добавить картинку")),10000));
-        // An empty untouched draft can be idle; wait only when actual edits occurred.
-        if(device.hasObject(By.desc("Рисунок 1"))||device.hasObject(By.text("Рисунок 1")))fail("drawing remains after clear");
-        if(changed)awaitDraftCommit(activity);
+        assertTrue("fixture database deletion did not complete",cleared);
+        inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().reload());
+        assertTrue("empty editor did not return",device.wait(Until.hasObject(By.text("Добавить картинку")),20000));
+        // Await actual empty DOM after reload, not the previous frame.
+        deadline=android.os.SystemClock.elapsedRealtime()+20000;
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> state=new java.util.concurrent.atomic.AtomicReference<>();
+            inst.runOnMainSync(()->((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView().evaluateJavascript(
+                "document.querySelector('.print-shell')!==null && document.querySelectorAll('.print-placement').length===0 && document.querySelector('.print-submit')?.disabled===true",
+                v->{state.set(v);latch.countDown();}));
+            assertTrue(latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+            if("true".equals(state.get()))return;
+            android.os.SystemClock.sleep(100);
+        }
+        fail("fixture reset did not yield empty editor");
     }
     private Intent sharedImage(String file,String type) throws IOException {
         File dir=new File(context.getCacheDir(),"probe-input");
@@ -287,7 +303,7 @@ public class PrintProbeTest {
         android.app.Activity initial=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         assertTrue("editor unavailable",device.wait(Until.hasObject(By.pkg(context.getPackageName())),20000));
         device.wait(Until.hasObject(By.text("Добавить картинку")),5000);
-        clearEditor(device,initial);
+        resetShareFixture(device,initial);
         inst.runOnMainSync(initial::finish);inst.waitForIdleSync();
         Intent cold=sharedImage("input-probe.png","image/png");
         assertNotNull("ACTION_SEND is not a registered target",cold.resolveActivity(context.getPackageManager()));
@@ -308,7 +324,7 @@ public class PrintProbeTest {
             context.startActivity(link);
             assertTrue("link recovery not shown",device.wait(Until.hasObject(By.text("Сохрани картинку и добавь её с устройства.")),20000));
             capture(device,"share-link");
-            clearEditor(device,activity);awaitDraftCommit(activity);
+            resetShareFixture(device,activity);
         }finally{inst.runOnMainSync(activity::finish);}
     }
 }

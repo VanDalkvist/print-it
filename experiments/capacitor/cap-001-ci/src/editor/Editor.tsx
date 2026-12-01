@@ -67,10 +67,6 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
 
  return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} data-print-state={state.printState} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
-   <div className="print-toolbar" aria-label="Действия с картинками">
-    <ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Отменить действие" disabled={busy||!state.canUndo} onClick={()=>session.undo()}><Undo2 aria-hidden="true"/></ActionButton>
-    {selected&&<ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Удалить картинку" disabled={busy} onClick={()=>setConfirmId(selected.id)}><Trash2 aria-hidden="true"/></ActionButton>}
-   </div>
    <div className="print-sheet-area">
     <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист" data-testid="sheet">
      <rect width="210" height="297" fill="var(--print-paper)" onPointerDown={()=>{if(!busy&&!confirming)session.deselect();}}/>
@@ -92,18 +88,20 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
     </svg>
    </div>
    <div className="print-controls">
+   <div className="print-toolbar" role="group" aria-label="Действия с картинками">
+    <ActionButton size="md" className="print-touch" aria-label="Отменить действие" disabled={busy||confirming||!state.canUndo} onClick={()=>session.undo()}><Undo2 aria-hidden="true"/>Отменить</ActionButton>
+    <ActionButton size="md" className="print-touch" aria-label="Удалить картинку" disabled={busy||confirming||!selected} onClick={()=>{if(selected)setConfirmId(selected.id);}}><Trash2 aria-hidden="true"/>Удалить</ActionButton>
+   </div>
    <section className="print-inspector" data-empty={!selected} aria-label="Размер рисунка">
-    {selected&&<>
-     <div className="print-size-row">
-      <ActionButton size="md" className="print-touch" aria-label="Уменьшить на 1 см" disabled={busy||confirming||selected.w<=10.000001} onClick={()=>session.resize(selected.id,Math.max(10,selected.w-10))}><Minus aria-hidden="true"/></ActionButton>
-      <span className="ui-type-subheading print-dimensions" data-testid="dimensions">{cm(selected.w)} × {cm(selected.h)} см</span>
-      <ActionButton size="md" className="print-touch" aria-label="Увеличить на 1 см" disabled={busy||confirming||selected.w>=maxWidth-0.000001} onClick={()=>session.resize(selected.id,selected.w+10)}><Plus aria-hidden="true"/></ActionButton>
-     </div>
-    </>}
+    <div className="print-size-row">
+     <ActionButton size="md" className="print-touch" aria-label="Уменьшить на 1 см" disabled={busy||confirming||!selected||selected.w<=10.000001} onClick={()=>{if(selected)session.resize(selected.id,Math.max(10,selected.w-10));}}><Minus aria-hidden="true"/></ActionButton>
+     <span className="ui-type-subheading print-dimensions" data-testid="dimensions">{selected?cm(selected.w)+' × '+cm(selected.h)+' см':'— × — см'}</span>
+     <ActionButton size="md" className="print-touch" aria-label="Увеличить на 1 см" disabled={busy||confirming||!selected||selected.w>=maxWidth-0.000001} onClick={()=>{if(selected)session.resize(selected.id,selected.w+10);}}><Plus aria-hidden="true"/></ActionButton>
+    </div>
    </section>
    <section className="print-actions" aria-label="Действия с листом">
     <div className="print-action-row">
-     <ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant="prominent" disabled={state.sheet.length>=2||state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} statusLabel="Открываю картинку…" onClick={()=>void session.pick()}>Добавить картинку</ActionButton>
+     <ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant="text" disabled={state.sheet.length>=2||state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} statusLabel="Открываю картинку…" onClick={()=>void session.pick()}><span className="print-add-balance" aria-hidden="true"/>Добавить картинку</ActionButton>
      <ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printing?printLabel:printLabel+' — закрыть сообщение'} variant="prominent" disabled={state.busy==='import'||dragging||confirming||(!state.sheet.length&&state.printState==='idle')} actionState={state.printState==='preparing'||state.printState==='dialog'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}>{printLabel}</ActionButton>
     </div>
     <span className="sr-only" role="status">{state.printState==='idle'?'':printLabel}</span>
