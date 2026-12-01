@@ -1,6 +1,7 @@
 import type {Sheet} from '../sheet/model';
 export type ImageAsset=Readonly<{id:string;w:number;h:number;mime:'image/png'|'image/jpeg';base64:string}>;
 export type ImportOutcome={status:'cancelled'}|{status:'asset';asset:ImageAsset};
+export type SharedOutcome=ImportOutcome|{status:'none'|'link'|'full'|'overflow'};
 export type Bounds=Readonly<{left:number;top:number;right:number;bottom:number}>;
 export type PrintDocument=Readonly<{bytes:Uint8Array;bounds:Bounds}>;
 export type PrintJobState='created'|'queued'|'started'|'blocked'|'completed'|'failed'|'canceled'|'unknown';

@@ -10,7 +10,7 @@ import {createDraftStore} from './storage/draft-store';
 import type {EditorPorts} from './app/contracts';
 import {Editor} from './editor/Editor';
 import {renderInWorker} from './pdf/worker-renderer';
-import {createNativeImageSource,type NativeImagePort} from './import/native';
+import {createNativeImageSource,attachNativeShares,type NativeImagePort} from './import/native';
 import {createBrowserImageSource} from './import/browser';
 import {createNativePrintGateway,createBrowserPrintGateway,createPrintJobWatcher,printCalibration,type NativePrintPort} from './print/gateway';
 import '@fontsource/manrope/400.css';
@@ -64,5 +64,6 @@ async function mountEditor(){
  if(restoreFailed)session.setDraftStatus('restore_failed');
  const autosave=attachAutosave(session,store);
  root.render(<Editor session={session} retrySave={autosave.retry}/>);
+ if(imagePort){const detach=await attachNativeShares(imagePort,session);window.addEventListener('pagehide',detach,{once:true});}
 }
 if(editor)void mountEditor();else root.render(<Calibration native={native} savePdf={saveCalibration}/>);

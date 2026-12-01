@@ -7,7 +7,7 @@ import {move as movePlacement,resize as resizePlacement,type Placement,type Shee
 import {PreviewImage} from './PreviewImage';
 const printLabels:Record<PrintState,string>={idle:'Распечатать',preparing:'Готовлю…',dialog:'Готовлю…',checking:'Ждём…',created:'Ждём…',queued:'Ждём…',started:'Печатаю…',blocked:'Проверь принтер',completed:'Готово!',failed:'Не получилось',canceled:'Отменено',unknown:'Проверь лист'};
 const cm=(mm:number)=>String(Math.round(mm)/10).replace('.',',');
-const messages:Record<string,string>={import_failed:'Не получилось открыть картинку.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
+const messages:Record<string,string>={share_link:'Сохрани картинку и добавь её с устройства.',share_busy:'Поделись картинкой ещё раз.',import_failed:'Не получилось открыть картинку.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
 type Gesture={id:string;pointer:number;mode:'move'|'resize';x:number;y:number;w:number;ratio:number;px:number;py:number;matrix:DOMMatrix;sheet:Sheet;frame:number|null;next:Placement|null};
 export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>void}){
  const state=useSyncExternalStore(session.subscribe,session.getSnapshot);

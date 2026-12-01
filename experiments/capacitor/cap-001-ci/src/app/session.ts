@@ -1,5 +1,5 @@
 import {add,move,resize,remove,type Sheet,type Result} from '../sheet/model';
-import {printActive,type DraftSnapshot,type EditorPorts,type ImageAsset,type PrintState} from './contracts';
+import {printActive,type DraftSnapshot,type EditorPorts,type ImageAsset,type PrintState,type SharedOutcome} from './contracts';
 import {validAsset} from './draft';
 export type DraftStatus='idle'|'saving'|'saved'|'save_failed'|'restore_failed';
 export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:'dialog_closed'|'downloaded'|'';printState:PrintState;draftStatus:DraftStatus;canUndo:boolean}>;
@@ -26,18 +26,27 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
   const previous=history.pop();if(!previous)return;
   update({sheet:previous.sheet,assets:previous.assets,selected:previous.selected,canUndo:history.length>0,error:'',status:'',printState:state.printState==='completed'?'idle':state.printState});
  }
- async function pick(){
-  if(state.busy||state.sheet.length>=2)return;
-  update({busy:'import',error:'',status:''});
+ // One intake command for picker and incoming Android shares; shared source is consumed only once.
+ async function importImage(source:(accept:boolean)=>Promise<SharedOutcome>,shared=false){
+  if(state.busy||(!shared&&state.sheet.length>=2))return;
+  const accept=state.sheet.length<2;
+  update({busy:'import',...(shared?{}:{error:'',status:''})});
   try{
-   const result=await ports.pick();if(result.status==='cancelled')return;
+   const result=await source(accept);
+   if(result.status==='cancelled'||result.status==='none')return;
+   if(result.status==='link'){update({error:'share_link'});return;}
+   if(result.status==='full'){update({error:'LIMIT'});return;}
+   if(result.status==='overflow'){update({error:'share_busy'});return;}
    if(result.status!=='asset'||!validAsset(result.asset)){update({error:'invalid_image'});return;}
+   if(!accept){update({error:'LIMIT'});return;}
    const asset=Object.freeze({...result.asset});
    if(state.assets.reduce((sum,a)=>sum+a.w*a.h,0)+asset.w*asset.h>16_000_000){update({error:'image_budget'});return;}
    const placed=add(state.sheet,asset);if(!placed.ok){update({error:placed.code});return;}
    edit({sheet:placed.value,assets:Object.freeze([...state.assets,asset]),selected:asset.id});
   }catch{update({error:'import_failed'});}finally{update({busy:null});}
  }
+ const pick=()=>importImage(()=>ports.pick());
+ const receiveShared=(source:(accept:boolean)=>Promise<SharedOutcome>)=>importImage(source,true);
  async function print(){
   if(state.busy||!state.sheet.length||state.printState!=='idle')return;
   const {sheet,assets}=state;update({busy:'print',error:'',status:'',printState:'preparing'});
@@ -59,7 +68,7 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
    }catch{update({printState:'unknown'});}
   }
  }
- return {getSnapshot,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,print,undo,
+ return {getSnapshot,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,receiveShared,print,undo,
  dismissPrintStatus:()=>{if(!printActive(state.printState))update({printState:'idle'});},
  deselect:()=>{if(!state.busy&&state.selected!==null)update({selected:null});},
  setDraftStatus:(draftStatus:DraftStatus)=>{if(state.draftStatus!==draftStatus)update({draftStatus});},

@@ -109,3 +109,25 @@ test('failed print job watch releases active status without resubmitting',async(
  await editor.pick();await editor.print();assert.equal(watched,1);assert.equal(editor.getSnapshot().printState,'unknown');assert.equal(editor.getSnapshot().busy,null);
  await editor.print();assert.equal(submitted,1);editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'idle');
 });
+
+test('shared images use the same bounded draft and undo path; full, link and empty intake preserve it',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);
+ await editor.pick();
+ await editor.receiveShared(async accept=>{assert.equal(accept,true);return {status:'asset',asset:fixture('b')};});
+ assert.equal(editor.getSnapshot().sheet.length,2);assert.equal(editor.getSnapshot().selected,'b');
+ const before=editor.getSnapshot().sheet;
+ await editor.receiveShared(async accept=>{assert.equal(accept,false);return {status:'full'};});
+ assert.equal(editor.getSnapshot().sheet,before);assert.equal(editor.getSnapshot().error,'LIMIT');
+ await editor.receiveShared(async()=>({status:'link'}));assert.equal(editor.getSnapshot().error,'share_link');
+ await editor.receiveShared(async()=>({status:'none'}));assert.equal(editor.getSnapshot().sheet,before);assert.equal(editor.getSnapshot().error,'share_link');
+ editor.undo();assert.deepEqual(editor.getSnapshot().assets.map(a=>a.id),['a']);
+});
+test('incoming source is not consumed during a busy picker and can be drained after release',async()=>{
+ let resolve,calls=0;
+ const editor=createEditor({pick:()=>new Promise(r=>resolve=r),render:async()=>{throw Error('unused')},print:async()=>{throw Error('unused')}});
+ const picking=editor.pick();
+ const incoming=async()=>{calls++;return {status:'asset',asset:fixture('shared')};};
+ await editor.receiveShared(incoming);assert.equal(calls,0);
+ resolve({status:'cancelled'});await picking;
+ await editor.receiveShared(incoming);assert.equal(calls,1);assert.equal(editor.getSnapshot().assets[0].id,'shared');
+});

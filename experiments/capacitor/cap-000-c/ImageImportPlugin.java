@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Candidate adapter: user-selected URI, bounded decode, normalized pixels. */
 @CapacitorPlugin(name="ImageImport")
@@ -25,6 +26,30 @@ public final class ImageImportPlugin extends Plugin {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy=new AtomicBoolean();
     private volatile boolean destroyed;
+    private final AtomicReference<Intent> incoming=new AtomicReference<>();
+    private final AtomicBoolean overflow=new AtomicBoolean();
+
+    @Override protected void handleOnNewIntent(Intent intent){
+        if(destroyed||intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        // BridgeActivity 8.6.3 forwards initial and warm intents through this hook.
+        // Keep at most one unconsumed intent and never retain image bytes here.
+        if(!incoming.compareAndSet(null,new Intent(intent)))overflow.set(true);
+        if(getActivity().getIntent()==intent)getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
+        execute(()->notifyListeners("shareAvailable",new JSObject()));
+    }
+    private static JSObject outcome(String status){JSObject response=new JSObject();response.put("status",status);return response;}
+    @PluginMethod public void takeShared(PluginCall call){
+        if(destroyed){call.reject("Image import unavailable");return;}
+        Intent intent=incoming.getAndSet(null);
+        if(intent==null){call.resolve(outcome(overflow.getAndSet(false)?"overflow":"none"));return;}
+        if("text/plain".equals(intent.getType())){call.resolve(outcome("link"));signalOverflow();return;}
+        if(!Boolean.TRUE.equals(call.getBoolean("accept"))){call.resolve(outcome("full"));signalOverflow();return;}
+        if(!busy.compareAndSet(false,true)){call.resolve(outcome("overflow"));signalOverflow();return;}
+        try{io.execute(()->decode(call,()->ImageIntake.decode(getContext().getContentResolver(),intent,()->destroyed)));}
+        catch(RuntimeException e){busy.set(false);call.reject("Image decoder unavailable");signalOverflow();}
+    }
+    private void signalOverflow(){if(overflow.get()||incoming.get()!=null)execute(()->notifyListeners("shareAvailable",new JSObject()));}
+    @FunctionalInterface private interface Decoder {Bitmap decode() throws IOException;}
     @PluginMethod public void pick(PluginCall call) {
         if(destroyed||!busy.compareAndSet(false,true)){call.reject("Image picker unavailable");return;}
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -41,13 +66,13 @@ public final class ImageImportPlugin extends Plugin {
         Intent data=result.getData();
         Uri uri=data==null?null:data.getData();
         if(result.getResultCode()!=Activity.RESULT_OK||uri==null){busy.set(false);call.reject("Image unavailable");return;}
-        try{io.execute(()->decode(call,uri));}
+        try{io.execute(()->decode(call,()->ImageIntake.decodeUri(getContext().getContentResolver(),uri,()->destroyed)));}
         catch(RuntimeException e){busy.set(false);call.reject("Image decoder unavailable");}
     }
-    private void decode(PluginCall call,Uri uri) {
+    private void decode(PluginCall call,Decoder decoder) {
         Bitmap bitmap=null;
         try{
-            bitmap=ImageIntake.decodeUri(getContext().getContentResolver(),uri,()->destroyed);
+            bitmap=decoder.decode();
             ByteArrayOutputStream buffer=new ByteArrayOutputStream();
             OutputStream bounded=new OutputStream(){
                 @Override public void write(int b)throws IOException{if(buffer.size()>=LIMIT)throw new IOException("image_size");buffer.write(b);}
@@ -57,9 +82,11 @@ public final class ImageImportPlugin extends Plugin {
             JSObject asset=new JSObject();asset.put("id",UUID.randomUUID().toString());asset.put("w",bitmap.getWidth());
             asset.put("h",bitmap.getHeight());asset.put("mime","image/png");asset.put("base64",Base64.encodeToString(buffer.toByteArray(),Base64.NO_WRAP));
             JSObject response=new JSObject();response.put("status","asset");response.put("asset",asset);
+            if(bitmap!=null){bitmap.recycle();bitmap=null;}
+            busy.set(false);
             if(!destroyed)call.resolve(response);
-        }catch(IOException|RuntimeException e){if(!destroyed)call.reject("Unable to import image");}
-        finally{if(bitmap!=null)bitmap.recycle();busy.set(false);}
+        }catch(IOException|RuntimeException e){busy.set(false);if(!destroyed)call.reject("Unable to import image");}
+        finally{if(bitmap!=null)bitmap.recycle();if(!destroyed)signalOverflow();}
     }
-    @Override protected void handleOnDestroy(){destroyed=true;busy.set(false);io.shutdownNow();}
+    @Override protected void handleOnDestroy(){destroyed=true;incoming.set(null);overflow.set(false);busy.set(false);io.shutdownNow();}
 }

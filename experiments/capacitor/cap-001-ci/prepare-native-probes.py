@@ -52,11 +52,29 @@ source = activity.read_text()
 assert source.count("public class MainActivity extends BridgeActivity {}") == 1
 activity.write_text(source.replace("public class MainActivity extends BridgeActivity {}", """public class MainActivity extends BridgeActivity {
     @Override protected void onCreate(android.os.Bundle state) {
+        if(state!=null && android.content.Intent.ACTION_SEND.equals(getIntent().getAction()))setIntent(new android.content.Intent(android.content.Intent.ACTION_MAIN));
         registerPlugin(app.printit.smoke.probe.CalibrationPrintPlugin.class);
         registerPlugin(app.printit.smoke.probe.ImageImportPlugin.class);
         super.onCreate(state);
     }
 }"""))
+# Register the real Android share target on the generated launch activity.
+manifest = android / "src/main/AndroidManifest.xml"
+manifest_source = manifest.read_text()
+assert manifest_source.count("</activity>") == 1, "Unexpected generated manifest"
+assert 'android:launchMode="singleTask"' in manifest_source, "Share delivery needs the existing singleTask entry"
+share_filters = """    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+    </intent-filter>
+    <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+    </intent-filter>
+"""
+manifest.write_text(manifest_source.replace("</activity>",share_filters+"</activity>"))
 gradle = android / "build.gradle"
 with gradle.open("a") as out:
     out.write("""

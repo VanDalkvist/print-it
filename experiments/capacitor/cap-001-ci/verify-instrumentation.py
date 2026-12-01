@@ -11,6 +11,7 @@ EXPECTED = {
     ("com.getcapacitor.myapp.ExampleInstrumentedTest", "useAppContext"),
     ("app.printit.smoke.probe.PrintProbeTest", "webViewButtonSavesActualPdf"),
     ("app.printit.smoke.probe.PrintProbeTest", "editorImportAndSystemSave"),
+    ("app.printit.smoke.probe.PrintProbeTest", "sharedImageColdAndWarm"),
 }
 
 

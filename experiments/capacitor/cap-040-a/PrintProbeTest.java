@@ -246,4 +246,68 @@ public class PrintProbeTest {
             capture(device,"editor-final");device.pressBack();inst.runOnMainSync(activity::finish);
         }
     }
+
+    private void clearEditor(UiDevice device,android.app.Activity activity) throws Exception {
+        for(int i=0;i<2;i++){
+            UiObject2 drawing=device.findObject(By.desc("Рисунок 1"));
+            if(drawing==null)drawing=device.findObject(By.text("Рисунок 1"));
+            if(drawing==null)break;
+            drawing.click();
+            UiObject2 remove=device.wait(Until.findObject(By.desc("Удалить картинку")),10000);
+            assertNotNull("delete action absent",remove);remove.click();
+            UiObject2 confirm=device.wait(Until.findObject(By.desc("Подтвердить удаление")),10000);
+            if(confirm==null)confirm=device.findObject(By.text("Удалить"));
+            assertNotNull("delete confirmation absent",confirm);confirm.click();device.waitForIdle();
+        }
+        assertTrue("draft not empty",device.wait(Until.hasObject(By.text("Добавить картинку")),10000));
+        // An empty untouched draft can be idle; wait only when actual edits occurred.
+        if(device.hasObject(By.desc("Рисунок 1")))fail("drawing remains after clear");
+    }
+    private Intent sharedImage(String file,String type) throws IOException {
+        File dir=new File(context.getCacheDir(),"probe-input");
+        if(!dir.isDirectory()&&!dir.mkdir())throw new IOException("fixture directory");
+        File target=new File(dir,file);
+        try(InputStream in=context.getAssets().open(file);OutputStream out=new FileOutputStream(target)){in.transferTo(out);}
+        android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".probe-files",target);
+        return new Intent(Intent.ACTION_SEND).setType(type).setPackage(context.getPackageName())
+            .putExtra(Intent.EXTRA_STREAM,uri).setClipData(android.content.ClipData.newRawUri("fixture",uri))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+    @Test public void sharedImageColdAndWarm() throws Exception {
+        Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        assertNotNull(launch);
+        UiDevice device=UiDevice.getInstance(inst);
+        android.app.Activity initial=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        assertTrue("editor unavailable",device.wait(Until.hasObject(By.pkg(context.getPackageName())),20000));
+        device.wait(Until.hasObject(By.text("Добавить картинку")),5000);
+        clearEditor(device,initial);
+        // Persist any cleanup before relaunch; no production data is used.
+        if(device.hasObject(By.desc("Отменить действие"))){
+            // The native test can start with a prior draft from another test.
+            // The final cold import assertion is based on one actual asset.
+            android.os.SystemClock.sleep(300);
+        }
+        inst.runOnMainSync(initial::finish);inst.waitForIdleSync();
+        Intent cold=sharedImage("input-probe.png","image/png");
+        assertNotNull("ACTION_SEND is not a registered target",cold.resolveActivity(context.getPackageManager()));
+        cold.setComponent(launch.getComponent());
+        android.app.Activity activity=inst.startActivitySync(cold);
+        try{
+            assertInitialSize(device);capture(device,"share-cold");
+            awaitDraftCommit(activity);
+            context.startActivity(sharedImage("oriented-probe.jpg","image/jpeg"));
+            assertTrue("warm share did not add second drawing",device.wait(Until.hasObject(By.desc("Рисунок 2")),30000)
+                ||device.wait(Until.hasObject(By.text("Рисунок 2")),10000));
+            capture(device,"share-warm");awaitDraftCommit(activity);
+            context.startActivity(sharedImage("input-probe.png","image/png"));
+            assertTrue("full sheet did not reject incoming image",device.wait(Until.hasObject(By.text("На листе уже два рисунка.")),20000));
+            capture(device,"share-full");
+            Intent link=new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(context.getPackageName())
+                .putExtra(Intent.EXTRA_TEXT,"https://example.invalid").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(link);
+            assertTrue("link recovery not shown",device.wait(Until.hasObject(By.text("Сохрани картинку и добавь её с устройства.")),20000));
+            capture(device,"share-link");
+            clearEditor(device,activity);awaitDraftCommit(activity);
+        }finally{inst.runOnMainSync(activity::finish);}
+    }
 }

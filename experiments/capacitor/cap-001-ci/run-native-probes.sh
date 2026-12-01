@@ -15,7 +15,7 @@ capture(){
 collect(){
   capture adapter.pdf 25504446
   capture bridge-source.pdf 25504446
-  for stage in print-open print-destinations print-ready print-picker print-final bridge-web bridge-open bridge-destinations bridge-ready bridge-picker bridge-return bridge-final editor-entry editor-picker-initial editor-import editor-sheet editor-restored editor-open editor-destinations editor-ready editor-picker editor-return editor-final; do
+  for stage in print-open print-destinations print-ready print-picker print-final bridge-web bridge-open bridge-destinations bridge-ready bridge-picker bridge-return bridge-final editor-entry editor-picker-initial editor-import editor-sheet editor-restored editor-open editor-destinations editor-ready editor-picker editor-return editor-final share-cold share-warm share-full share-link; do
     capture "$stage.png" 89504e470d0a1a0a
     capture "$stage.xml" 3c
   done
