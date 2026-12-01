@@ -1,38 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dispatch,probe} from './dispatch.mjs';
-const id='print-it-test-001';
-const json=(v,status=200)=>new Response(JSON.stringify(v),{status});
-test('missing secret and invalid request produce no network access',async()=>{
- const forbidden=()=>{throw Error('network')};
- assert.equal((await dispatch(undefined,id,forbidden)).status,'secret_missing');
- assert.equal((await dispatch('mock','evil/path',forbidden)).status,'rejected');
+import {target,secretName,probe,dispatch} from './dispatch.mjs';
+const json=(value,status=200)=>new Response(JSON.stringify(value),{status});
+const t=target({repository:'VanDalkvist/print-it',workflow:'experiment-batch.yml',ref:'main',inputs:{request:'gh-test'}});
+test('arbitrary repo and org, numeric workflow and tag',()=>{
+ const org=target({repository:'ai-meatbags/another-repo',workflow:123,ref:'v1.2',inputs:{publish:false,count:2}});
+ assert.equal(org.owner,'ai-meatbags');assert.equal(org.workflow,'123');
+ assert.equal(secretName(org.owner),'GITHUB_DISPATCH_TOKEN_AI_MEATBAGS');
+ assert.equal(secretName(t.owner),'GITHUB_DISPATCH_TOKEN');
 });
-test('fixed route, exact request, one POST, run receipt',async()=>{
- const calls=[];
- const result=await dispatch('mock',id,async(url,opts)=>{
-  calls.push([url,opts]);return calls.length===1?json({workflow_runs:[]}):json({workflow_run_id:123});
- });
- assert.equal(result.status,'dispatched');assert.equal(result.runId,123);assert.equal(calls.length,2);
- assert.equal(calls[1][0],'https://api.github.com/repos/VanDalkvist/print-it/actions/workflows/experiment-batch.yml/dispatches');
- assert.deepEqual(JSON.parse(calls[1][1].body),{ref:'main',inputs:{request:id}});
- assert.equal(calls[1][1].redirect,'error');
+test('reject path injection',()=>{
+ for(const repository of ['VanDalkvist/..','VanDalkvist/x/y','VanDalkvist/a?b','evil.com/x'])assert.throws(()=>target({repository,workflow:1}));
+ for(const workflow of ['../foo.yml','a/b.yml','x?y.yml'])assert.throws(()=>target({repository:t.repository,workflow}));
 });
-test('existing matching run returns receipt without POST',async()=>{
- const result=await dispatch('mock',id,async(url,opts)=>{
-  assert.equal(opts.method,undefined);
-  return json({workflow_runs:[{display_title:'Print It experiment batch '+id,id:42}]});
- });
- assert.equal(result.status,'already_dispatched');assert.equal(result.runId,42);
-});
-test('failed preflight stops POST and uncertain POST never retries',async()=>{
+test('exact payload, fixed host, one POST, receipt',async()=>{
  let calls=0;
- assert.equal((await dispatch('mock',id,async()=>{calls++;return json({},403)})).status,'preflight_rejected');
- assert.equal(calls,1);calls=0;
- const r=await dispatch('mock',id,async()=>{if(++calls===1)return json({workflow_runs:[]});throw Error('timeout')});
- assert.equal(r.status,'unknown');assert.equal(calls,2);
+ const r=await dispatch('mock',t,'gh-test',async(url,opts)=>{calls++;assert.equal(url,'https://api.github.com/repos/VanDalkvist/print-it/actions/workflows/experiment-batch.yml/dispatches');assert.equal(opts.method,'POST');assert.equal(opts.redirect,'error');assert.deepEqual(JSON.parse(opts.body),{ref:'main',inputs:{request:'gh-test'}});return json({workflow_run_id:42});});
+ assert.equal(calls,1);assert.equal(r.runId,42);
 });
-test('probe checks workflow state and never dispatches',async()=>{
- const r=await probe('mock',async(url,opts)=>{assert.equal(opts.method,undefined);return json({state:'active',path:'.github/workflows/experiment-batch.yml'})});
- assert.equal(r.status,'ready');
+test('no owner secret and uncertainty never retry',async()=>{
+ let calls=0;const failing=async()=>{calls++;throw Error('network');};
+ assert.equal((await dispatch(undefined,t,'gh-test',failing)).status,'secret_missing');assert.equal(calls,0);
+ assert.equal((await dispatch('mock',t,'gh-test',failing)).status,'unknown');assert.equal(calls,1);
+});
+test('probe read only, rejection and legacy receipt',async()=>{
+ assert.equal((await probe('mock',t,async(url,opts)=>{assert.equal(opts.method,undefined);return json({state:'active',id:123})})).status,'ready');
+ assert.equal((await dispatch('mock',t,'gh-test',async()=>json({},403))).status,'dispatch_rejected');
+ assert.equal((await dispatch('mock',t,'gh-test',async()=>new Response(null,{status:204}))).status,'accepted_without_receipt');
 });

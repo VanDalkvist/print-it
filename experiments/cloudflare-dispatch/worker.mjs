@@ -1,23 +1,13 @@
-import { WorkflowEntrypoint } from 'cloudflare:workers';
-import { dispatch, probe } from './dispatch.mjs';
-
+import {WorkflowEntrypoint} from 'cloudflare:workers';
+import {target,secretName,probe,dispatch} from './dispatch.mjs';
 export class GitHubDispatch extends WorkflowEntrypoint {
-  async run(event, step) {
-    const request = event.instanceId;
-    let payload=event.payload;
-    if(typeof payload==='string'){
-      try{payload=JSON.parse(payload);}catch{return {status:'rejected',reason:'invalid_payload'};}
-    }
-    const mode = payload?.mode;
-    if (!/^print-it-[a-zA-Z0-9_-]{1,80}$/.test(request) || !['probe','dispatch'].includes(mode))
-      return {status:'rejected',reason:'invalid_request'};
-    return await step.do('github-dispatch-v1', {
-      retries: {limit:0,delay:'1 second'},
-      timeout:'45 seconds'
-    }, async () => mode === 'probe'
-      ? probe(this.env.GITHUB_DISPATCH_TOKEN, fetch)
-      : dispatch(this.env.GITHUB_DISPATCH_TOKEN, request, fetch));
-  }
+ async run(event,step){
+  let payload=event.payload;
+  if(typeof payload==='string'){try{payload=JSON.parse(payload);}catch{return {status:'rejected',reason:'invalid_payload'};}}
+  if(!payload||!['probe','dispatch'].includes(payload.mode)||!/^gh-[a-zA-Z0-9_-]{1,96}$/.test(event.instanceId))return {status:'rejected',reason:'invalid_request'};
+  let t;try{t=target(payload);}catch(e){return {status:'rejected',reason:e.message};}
+  const token=this.env[secretName(t.owner)];
+  return step.do('github-dispatch-v2',{retries:{limit:0,delay:'1 second'},timeout:'45 seconds'},()=>payload.mode==='probe'?probe(token,t,fetch):dispatch(token,t,event.instanceId,fetch));
+ }
 }
-// No HTTP invocation surface, including preview deployments.
-export default { fetch() { return new Response(null,{status:404}); } };
+export default {fetch(){return new Response(null,{status:404});}};

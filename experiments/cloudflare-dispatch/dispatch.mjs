@@ -1,61 +1,48 @@
-const REPOSITORY = 'VanDalkvist/print-it';
-const WORKFLOW = 'experiment-batch.yml';
-const REF = 'main';
-const BASE = 'https://api.github.com/repos/'+REPOSITORY;
-const WORKFLOW_URL = BASE+'/actions/workflows/'+WORKFLOW;
-const TITLE = 'Print It experiment batch ';
-const apiHeaders = token => ({
-  'Authorization':'Bearer '+token,
-  'Accept':'application/vnd.github+json',
-  'X-GitHub-Api-Version':'2026-03-10',
-  'User-Agent':'print-it-cloudflare-dispatch'
-});
-const configured = token => typeof token === 'string' && token.length > 0;
-const receipt = (id,request,status) => ({
-  status, request, repository:REPOSITORY, workflow:WORKFLOW, ref:REF,
-  runId:id, runUrl:'https://github.com/'+REPOSITORY+'/actions/runs/'+id
-});
-async function call(fetcher, token, path, options={}) {
-  return fetcher(path,{...options,redirect:'error',headers:{...apiHeaders(token),...(options.headers||{})},signal:AbortSignal.timeout(12000)});
+const VERSION='github-dispatch/v2';
+const configured=t=>typeof t==='string'&&t.length>0;
+const headers=t=>({Authorization:'Bearer '+t,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','User-Agent':'vanya-github-dispatch'});
+export function target(payload){
+ if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('invalid_payload');
+ const repository=payload.repository;
+ if(typeof repository!=='string'||! /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/.test(repository))throw Error('invalid_repository');
+ const [owner,name]=repository.split('/');
+ if(name==='.'||name==='..')throw Error('invalid_repository');
+ const workflow=typeof payload.workflow==='number'&&Number.isSafeInteger(payload.workflow)?String(payload.workflow):payload.workflow;
+ if(typeof workflow!=='string'||! /^(?:[1-9][0-9]*|[A-Za-z0-9_.-]+\.ya?ml)$/.test(workflow))throw Error('invalid_workflow');
+ const ref=payload.ref??'main';
+ if(typeof ref!=='string'||!ref||ref.length>255||/[\x00-\x20\x7f]/.test(ref))throw Error('invalid_ref');
+ const inputs=payload.inputs??{};
+ if(!inputs||typeof inputs!=='object'||Array.isArray(inputs)||Object.keys(inputs).length>25||JSON.stringify(inputs).length>65536||Object.values(inputs).some(v=>typeof v!=='string'&&typeof v!=='boolean'&&!(typeof v==='number'&&Number.isFinite(v))))throw Error('invalid_inputs');
+ return {repository:owner+'/'+name,owner:owner.toLowerCase(),workflow,ref,inputs};
 }
-export async function probe(token, fetcher) {
-  if (!configured(token)) return {status:'secret_missing'};
-  try {
-    const res=await call(fetcher,token,WORKFLOW_URL);
-    if(!res.ok) return {status:'github_read_rejected',httpStatus:res.status};
-    const workflow=await res.json();
-    if(workflow.state!=='active'||workflow.path!=='.github/workflows/'+WORKFLOW)
-      return {status:'workflow_unavailable'};
-    return {status:'ready',repository:REPOSITORY,workflow:WORKFLOW,ref:REF};
-  } catch {return {status:'probe_unavailable'};}
+export function secretName(owner){
+ return owner==='vandalkvist'?'GITHUB_DISPATCH_TOKEN':'GITHUB_DISPATCH_TOKEN_'+owner.toUpperCase().replaceAll('-','_');
 }
-export async function dispatch(token, request, fetcher) {
-  if (!configured(token)) return {status:'secret_missing',request};
-  if(!/^print-it-[a-zA-Z0-9_-]{1,80}$/.test(request)) return {status:'rejected',reason:'invalid_request'};
-  // A request ID is the workflow instance ID and GitHub's declared run-name input.
-  // Reconcile an existing recent receipt before the only POST attempt.
-  try{
-    const res=await call(fetcher,token,WORKFLOW_URL+'/runs?branch=main&event=workflow_dispatch&per_page=100');
-    if(!res.ok)return {status:'preflight_rejected',request,httpStatus:res.status};
-    const body=await res.json();
-    if(!Array.isArray(body.workflow_runs))return {status:'preflight_unavailable',request};
-    const matches=body.workflow_runs.filter(run=>run.display_title===TITLE+request);
-    if(matches.length===1&&Number.isSafeInteger(matches[0].id)&&matches[0].id>0)
-      return receipt(matches[0].id,request,'already_dispatched');
-    if(matches.length)return {status:'ambiguous_existing_receipt',request};
-  }catch{return {status:'preflight_unavailable',request};}
-  try{
-    const res=await call(fetcher,token,WORKFLOW_URL+'/dispatches',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ref:REF,inputs:{request}})
-    });
-    if(res.status===200){
-      const body=await res.json();
-      if(Number.isSafeInteger(body.workflow_run_id)&&body.workflow_run_id>0)
-        return receipt(body.workflow_run_id,request,'dispatched');
-      return {status:'unknown',request,httpStatus:200};
-    }
-    // Do not echo response bodies or retry ambiguous outcomes.
-    return {status:[400,401,403,404,422].includes(res.status)?'dispatch_rejected':'unknown',request,httpStatus:res.status};
-  }catch{return {status:'unknown',request};}
+function url(t){return 'https://api.github.com/repos/'+t.repository+'/actions/workflows/'+encodeURIComponent(t.workflow);}
+async function call(fetcher,token,path,options={}){
+ return fetcher(path,{...options,redirect:'error',headers:{...headers(token),...(options.headers||{})},signal:AbortSignal.timeout(12000)});
+}
+const details=t=>({repository:t.repository,workflow:t.workflow,ref:t.ref});
+export async function probe(token,t,fetcher){
+ if(!configured(token))return {contract:VERSION,status:'secret_missing',...details(t),requiredSecret:secretName(t.owner)};
+ try{
+  const res=await call(fetcher,token,url(t));
+  if(!res.ok)return {contract:VERSION,status:'github_read_rejected',httpStatus:res.status,...details(t)};
+  const w=await res.json();
+  return {contract:VERSION,status:w.state==='active'?'ready':'workflow_unavailable',...details(t),workflowId:w.id};
+ }catch{return {contract:VERSION,status:'probe_unavailable',...details(t)};}
+}
+export async function dispatch(token,t,request,fetcher){
+ const out={contract:VERSION,request,...details(t)};
+ if(!configured(token))return {...out,status:'secret_missing',requiredSecret:secretName(t.owner)};
+ try{
+  const res=await call(fetcher,token,url(t)+'/dispatches',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ref:t.ref,inputs:t.inputs})});
+  if(res.status===200){
+   const b=await res.json(),id=b.workflow_run_id;
+   if(Number.isSafeInteger(id)&&id>0)return {...out,status:'dispatched',runId:id,runUrl:'https://github.com/'+t.repository+'/actions/runs/'+id};
+   return {...out,status:'unknown',httpStatus:200};
+  }
+  if(res.status===204)return {...out,status:'accepted_without_receipt',httpStatus:204};
+  return {...out,status:[400,401,403,404,422].includes(res.status)?'dispatch_rejected':'unknown',httpStatus:res.status};
+ }catch{return {...out,status:'unknown'};}
 }
