@@ -80,6 +80,7 @@ test('corner gesture adjusts width and preserves ratio',async({page})=>{
 
 test('visual contract: actual Manrope glyphs, paper color, stable primary slot and 48px corner',async({page,context})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
  await page.evaluate(()=>document.fonts.ready);
  const cdp=await context.newCDPSession(page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
  const {root}=await cdp.send('DOM.getDocument');const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'.print-add'});
