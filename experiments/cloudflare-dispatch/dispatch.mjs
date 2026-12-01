@@ -20,17 +20,20 @@ export function secretName(owner){
 }
 function url(t){return 'https://api.github.com/repos/'+t.repository+'/actions/workflows/'+encodeURIComponent(t.workflow);}
 async function call(fetcher,token,path,options={}){
- return fetcher(path,{...options,redirect:'error',headers:{...headers(token),...(options.headers||{})},signal:AbortSignal.timeout(12000)});
+ return fetcher(path,{...options,redirect:'manual',headers:{...headers(token),...(options.headers||{})},signal:AbortSignal.timeout(12000)});
 }
+const errorKind=e=>['TypeError','AbortError','TimeoutError','SyntaxError','RangeError'].includes(e?.name)?e.name:'other';
 const details=t=>({repository:t.repository,workflow:t.workflow,ref:t.ref});
 export async function probe(token,t,fetcher){
  if(!configured(token))return {contract:VERSION,status:'secret_missing',...details(t),requiredSecret:secretName(t.owner)};
+ let stage='fetch';
  try{
   const res=await call(fetcher,token,url(t));
   if(!res.ok)return {contract:VERSION,status:'github_read_rejected',httpStatus:res.status,...details(t)};
+  stage='decode';
   const w=await res.json();
   return {contract:VERSION,status:w.state==='active'?'ready':'workflow_unavailable',...details(t),workflowId:w.id};
- }catch{return {contract:VERSION,status:'probe_unavailable',...details(t)};}
+ }catch(e){return {contract:VERSION,status:'probe_unavailable',stage,errorKind:errorKind(e),...details(t)};}
 }
 export async function dispatch(token,t,request,fetcher){
  const out={contract:VERSION,request,...details(t)};
@@ -44,5 +47,5 @@ export async function dispatch(token,t,request,fetcher){
   }
   if(res.status===204)return {...out,status:'accepted_without_receipt',httpStatus:204};
   return {...out,status:[400,401,403,404,422].includes(res.status)?'dispatch_rejected':'unknown',httpStatus:res.status};
- }catch{return {...out,status:'unknown'};}
+ }catch(e){return {...out,status:'unknown',errorKind:errorKind(e)};}
 }

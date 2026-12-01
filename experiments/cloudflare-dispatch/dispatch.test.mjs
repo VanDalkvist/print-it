@@ -15,7 +15,7 @@ test('reject path injection',()=>{
 });
 test('exact payload, fixed host, one POST, receipt',async()=>{
  let calls=0;
- const r=await dispatch('mock',t,'gh-test',async(url,opts)=>{calls++;assert.equal(url,'https://api.github.com/repos/VanDalkvist/print-it/actions/workflows/experiment-batch.yml/dispatches');assert.equal(opts.method,'POST');assert.equal(opts.redirect,'error');assert.deepEqual(JSON.parse(opts.body),{ref:'main',inputs:{request:'gh-test'}});return json({workflow_run_id:42});});
+ const r=await dispatch('mock',t,'gh-test',async(url,opts)=>{calls++;assert.equal(url,'https://api.github.com/repos/VanDalkvist/print-it/actions/workflows/experiment-batch.yml/dispatches');assert.equal(opts.method,'POST');assert.equal(opts.redirect,'manual');assert.deepEqual(JSON.parse(opts.body),{ref:'main',inputs:{request:'gh-test'}});return json({workflow_run_id:42});});
  assert.equal(calls,1);assert.equal(r.runId,42);
 });
 test('no owner secret and uncertainty never retry',async()=>{
@@ -27,4 +27,12 @@ test('probe read only, rejection and legacy receipt',async()=>{
  assert.equal((await probe('mock',t,async(url,opts)=>{assert.equal(opts.method,undefined);return json({state:'active',id:123})})).status,'ready');
  assert.equal((await dispatch('mock',t,'gh-test',async()=>json({},403))).status,'dispatch_rejected');
  assert.equal((await dispatch('mock',t,'gh-test',async()=>new Response(null,{status:204}))).status,'accepted_without_receipt');
+});
+
+test('redirect never followed and no credential in diagnostic',async()=>{
+ let calls=0;
+ const result=await probe('mock',t,async(url,opts)=>{calls++;assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://other.invalid/'}});});
+ assert.equal(calls,1);assert.equal(result.httpStatus,302);
+ const error=await probe('mock',t,async()=>{throw new TypeError('mock credential');});
+ assert.equal(error.stage,'fetch');assert.equal(error.errorKind,'TypeError');assert.equal(JSON.stringify(error).includes('mock credential'),false);
 });
