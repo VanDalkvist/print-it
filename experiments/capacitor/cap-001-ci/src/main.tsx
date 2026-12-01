@@ -28,8 +28,8 @@ function Calibration({native,savePdf}:{native:boolean;savePdf:()=>Promise<string
   catch{setState('error');setMessage('Ошибка создания PDF.');}
  }
  return <main className="min-h-screen bg-ground text-ink font-sans p-scene">
-  <h1>Print It · проверка runtime</h1>
-  <p>Эксперимент с синтетическим A4.</p>
+  <h1>Распечатай-ка · проверка печати</h1>
+  <p>Проверка печати тестового листа.</p>
   <ActionButton variant="prominent" size="md" actionState={state} onClick={()=>void save()}>{native?'Печать тестового PDF':'Сохранить тестовый PDF'}</ActionButton>
   <p role="status">{message}</p>
   <ActionLink href="?editor=1" size="md">Редактор листа</ActionLink>

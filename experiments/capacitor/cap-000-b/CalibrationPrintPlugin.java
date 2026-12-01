@@ -54,7 +54,7 @@ public final class CalibrationPrintPlugin extends Plugin {
         try {
             io.execute(()->{
                 try{
-                    String filename=calibration?"print-it-calibration.pdf":"print-it-editor.pdf";
+                    String filename=calibration?"print-it-calibration.pdf":"Распечатай-ка.pdf";
                     ExactPrintAdapter adapter=new ExactPrintAdapter(activity.getApplicationContext(),pdf,io,
                         ()->activity.runOnUiThread(()->finish(call)),bounds,filename);
                     if(calibration){try(OutputStream out=activity.openFileOutput("bridge-source.pdf",Context.MODE_PRIVATE)){out.write(pdf);}}
@@ -80,10 +80,10 @@ public final class CalibrationPrintPlugin extends Plugin {
                         throw new IOException("existing_print_job");
                 }
             }
-            PrintJob job=manager.print(calibration?"print-it-bridge":"print-it-editor",adapter,new PrintAttributes.Builder()
+            PrintJob job=manager.print(calibration?"Проверка печати":"Распечатай-ка",adapter,new PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                .setResolution(new PrintAttributes.Resolution("probe","probe",300,300)).build());
+                .setResolution(new PrintAttributes.Resolution("300dpi","300 точек на дюйм",300,300)).build());
             if(job==null)throw new IOException("print_job");
             if(!calibration){trackedJob=job;trackedToken=java.util.UUID.randomUUID().toString();}
         }catch(IOException|RuntimeException e){failActive(call);}

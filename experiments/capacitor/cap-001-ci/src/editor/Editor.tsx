@@ -5,9 +5,9 @@ import type {EditorSession} from '../app/session';
 import {printActive,type PrintState} from '../app/contracts';
 import {move as movePlacement,resize as resizePlacement,type Placement,type Sheet} from '../sheet/model';
 import {PreviewImage} from './PreviewImage';
-const printLabels:Record<PrintState,string>={idle:'Распечатать',preparing:'Готовлю…',dialog:'Готовлю…',checking:'Ждём…',created:'Ждём…',queued:'Ждём…',started:'Печатаю…',blocked:'Проверь принтер',completed:'Готово!',failed:'Не получилось',canceled:'Отменено',unknown:'Проверь лист'};
+const printLabels:Record<PrintState,string>={idle:'Распечатать',preparing:'Готовлю…',dialog:'Выбор принтера',checking:'Жду принтер',created:'Жду принтер',queued:'Жду принтер',started:'Печатаю…',blocked:'Проверь принтер',completed:'Готово!',failed:'Не получилось',canceled:'Отменено',unknown:'Проверь лист'};
 const cm=(mm:number)=>String(Math.round(mm)/10).replace('.',',');
-const messages:Record<string,string>={share_link:'Сохрани картинку и добавь её с устройства.',share_busy:'Поделись картинкой ещё раз.',import_failed:'Не получилось открыть картинку.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие.',NO_SPACE:'Освободите место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
+const messages:Record<string,string>={share_link:'Сохрани картинку и добавь её с устройства.',share_busy:'Поделись картинкой ещё раз.',import_failed:'Не получилось открыть картинку. Выбери другую.',invalid_image:'Выбери другую картинку.',image_budget:'Картинки слишком большие. Выбери поменьше.',NO_SPACE:'Освободи место на листе.',LIMIT:'На листе уже два рисунка.',print_failed:'Не получилось распечатать. Попробуй ещё раз.'};
 type Gesture={id:string;pointer:number;mode:'move'|'resize';x:number;y:number;w:number;ratio:number;px:number;py:number;matrix:DOMMatrix;sheet:Sheet;frame:number|null;next:Placement|null};
 export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>void}){
  const state=useSyncExternalStore(session.subscribe,session.getSnapshot);
@@ -67,7 +67,7 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
  const PrintIcon=state.printState==='completed'?Check:state.printState==='failed'||state.printState==='blocked'||state.printState==='unknown'?CircleAlert:state.printState==='canceled'?X:['checking','queued','created'].includes(state.printState)?Clock:Printer;
  return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} data-print-state={state.printState} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
-   <div className="print-toolbar" aria-label="Изменения">
+   <div className="print-toolbar" aria-label="Действия с картинками">
     <ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Отменить действие" disabled={busy||!state.canUndo} onClick={()=>session.undo()}><Undo2 aria-hidden="true"/></ActionButton>
     {selected&&<ActionButton size="md" className="print-touch ui-feedback-icon" aria-label="Удалить картинку" disabled={busy} onClick={()=>setConfirmId(selected.id)}><Trash2 aria-hidden="true"/></ActionButton>}
    </div>
@@ -104,7 +104,7 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
    <section className="print-actions" aria-label="Действия с листом">
     <div className="print-action-row" data-empty={!state.sheet.length&&state.printState==='idle'}>
      {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant={state.sheet.length||state.printState!=='idle'?'text':'prominent'} disabled={state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{!state.sheet.length&&state.printState==='idle'?'Добавить картинку':null}</ActionButton>}
-     {(!!state.sheet.length||state.printState!=='idle')&&<ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printLabel} variant="prominent" disabled={state.busy==='import'||dragging||confirming} actionState={state.printState==='preparing'||state.printState==='dialog'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}><PrintIcon aria-hidden="true"/>{printLabel}</ActionButton>}
+     {(!!state.sheet.length||state.printState!=='idle')&&<ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printing?printLabel:printLabel+' — закрыть сообщение'} variant="prominent" disabled={state.busy==='import'||dragging||confirming} actionState={state.printState==='preparing'||state.printState==='dialog'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}><PrintIcon aria-hidden="true"/>{printLabel}</ActionButton>}
     </div>
     <span className="sr-only" role="status">{state.printState==='idle'?'':printLabel}</span>
     <p role="status" className="ui-type-caption print-status">{state.draftStatus==='save_failed'?'Не удалось сохранить лист.':state.draftStatus==='restore_failed'?'Не удалось открыть сохранённый лист.':state.error?(messages[state.error]??'Попробуй ещё раз.') :''}</p>

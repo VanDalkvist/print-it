@@ -221,6 +221,7 @@ public class PrintProbeTest {
     @Test public void editorImportAndSystemSave() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
+        assertEquals("Распечатай-ка",context.getApplicationInfo().loadLabel(context.getPackageManager()).toString());
         android.app.Activity activity=inst.startActivitySync(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         UiDevice device=UiDevice.getInstance(inst);
         try{

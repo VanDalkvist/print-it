@@ -70,7 +70,7 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
             CancellationSignal cancel, LayoutResultCallback callback, Bundle extras) {
         layoutReady = false;
         if (cancel.isCanceled()) { callback.onLayoutCancelled(); return; }
-        if (!accepts(newAttributes,bounds)) { callback.onLayoutFailed("Choose A4 portrait with sufficient printable area"); return; }
+        if (!accepts(newAttributes,bounds)) { callback.onLayoutFailed("Выбери вертикальный лист A4. Если принтер обрезает края, уменьши рисунок."); return; }
         layoutReady = true;
         callback.onLayoutFinished(new PrintDocumentInfo.Builder(filename)
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(1).build(), true);
@@ -88,11 +88,11 @@ final class ExactPrintAdapter extends PrintDocumentAdapter {
         final boolean valid = layoutReady;
         io.execute(() -> {
             try {
-                if (!valid) { destination.close(); callback.onWriteFailed("Layout unavailable"); return; }
+                if (!valid) { destination.close(); callback.onWriteFailed("Не получилось подготовить лист."); return; }
                 writeTo(pages, destination, cancel);
             } catch (IOException e) {
                 if (cancel.isCanceled() || e instanceof InterruptedIOException) callback.onWriteCancelled();
-                else callback.onWriteFailed("PDF write failed");
+                else callback.onWriteFailed("Не получилось передать лист на печать.");
                 return;
             }
             if (cancel.isCanceled()) callback.onWriteCancelled();

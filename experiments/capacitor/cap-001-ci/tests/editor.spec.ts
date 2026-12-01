@@ -205,3 +205,18 @@ test('contextual controls select directly, safe confirm dialog, no numbered cont
  await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
  await page.screenshot({path:'evidence/editor-contextual.png'});
 });
+
+test('Russian product identity and the ordinary editor path',async({page})=>{
+ await page.goto('/');
+ await expect(page).toHaveTitle('Распечатай-ка');
+ await expect(page.locator('html')).toHaveAttribute('lang','ru');
+ await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
+ await expect(page.getByRole('heading')).toHaveCount(0);
+ await expect(page.getByText(/Print It|runtime|PDF/)).toHaveCount(0);
+ await add(page);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
+ await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await expect(page.getByRole('dialog',{name:'Удалить картинку?'})).toBeVisible();
+ await page.getByRole('button',{name:'Оставить'}).click();
+ await expect(page.getByTestId('placement-0')).toBeVisible();
+});
