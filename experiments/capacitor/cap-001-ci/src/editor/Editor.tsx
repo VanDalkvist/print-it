@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState,useSyncExternalStore,type PointerEvent,type KeyboardEvent} from 'react';
 import {ActionButton} from '@vanya/ui';
-import {ImagePlus,Printer,Minus,Plus,Trash2,Undo2,Clock,Check,CircleAlert,X} from 'lucide-react';
+import {Minus,Plus,Trash2,Undo2} from 'lucide-react';
 import type {EditorSession} from '../app/session';
 import {printActive,type PrintState} from '../app/contracts';
 import {move as movePlacement,resize as resizePlacement,type Placement,type Sheet} from '../sheet/model';
@@ -64,7 +64,7 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
  const maxWidth=selected?Math.max(10,Math.min(205-selected.x,(292-selected.y)*selected.w/selected.h)):10;
  const busy=!!state.busy||dragging;
  const printing=printActive(state.printState),printLabel=printLabels[state.printState];
- const PrintIcon=state.printState==='completed'?Check:state.printState==='failed'||state.printState==='blocked'||state.printState==='unknown'?CircleAlert:state.printState==='canceled'?X:['checking','queued','created'].includes(state.printState)?Clock:Printer;
+
  return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} data-print-state={state.printState} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
    <div className="print-toolbar" aria-label="Действия с картинками">
@@ -102,9 +102,9 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
     </>}
    </section>
    <section className="print-actions" aria-label="Действия с листом">
-    <div className="print-action-row" data-empty={!state.sheet.length&&state.printState==='idle'}>
-     {state.sheet.length<2&&<ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant={state.sheet.length||state.printState!=='idle'?'text':'prominent'} disabled={state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} onClick={()=>void session.pick()}><ImagePlus aria-hidden="true"/>{!state.sheet.length&&state.printState==='idle'?'Добавить картинку':null}</ActionButton>}
-     {(!!state.sheet.length||state.printState!=='idle')&&<ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printing?printLabel:printLabel+' — закрыть сообщение'} variant="prominent" disabled={state.busy==='import'||dragging||confirming} actionState={state.printState==='preparing'||state.printState==='dialog'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}><PrintIcon aria-hidden="true"/>{printLabel}</ActionButton>}
+    <div className="print-action-row">
+     <ActionButton size="md" className="print-touch print-add" aria-label="Добавить картинку" variant="prominent" disabled={state.sheet.length>=2||state.busy==='print'||dragging||confirming} actionState={state.busy==='import'?'pending':'idle'} statusLabel="Открываю картинку…" onClick={()=>void session.pick()}>Добавить картинку</ActionButton>
+     <ActionButton size="md" className="print-touch print-submit" aria-label={state.printState==='idle'?'Распечатать':printing?printLabel:printLabel+' — закрыть сообщение'} variant="prominent" disabled={state.busy==='import'||dragging||confirming||(!state.sheet.length&&state.printState==='idle')} actionState={state.printState==='preparing'||state.printState==='dialog'?'pending':'idle'} aria-disabled={printing||undefined} statusLabel={printLabel} onClick={()=>{if(state.printState==='idle')void session.print();else session.dismissPrintStatus();}}>{printLabel}</ActionButton>
     </div>
     <span className="sr-only" role="status">{state.printState==='idle'?'':printLabel}</span>
     <p role="status" className="ui-type-caption print-status">{state.draftStatus==='save_failed'?'Не удалось сохранить лист.':state.draftStatus==='restore_failed'?'Не удалось открыть сохранённый лист.':state.error?(messages[state.error]??'Попробуй ещё раз.') :''}</p>

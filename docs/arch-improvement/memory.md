@@ -28,3 +28,8 @@ VUI source scope checks correctly reject generated Android web files. Run unchan
 - Cause: Intent.setClipData(ClipData) returns void (https://developer.android.com/reference/android/content/Intent#setClipData(android.content.ClipData)), unlike setType/putExtra/addFlags.
 - Next time: verify actual Android SDK signatures, use standalone call for void mutators; compile app and instrumentation against pinned SDK before claiming readiness. Preserve URI grants and test assertions.
 - Evidence: attempt 2 passed Gradle dependencies, web 10/10, native app compilation; instrumentation compile failed. Fixed source, hosted rerun pending.
+
+## 2026-12-02 — Keep primary action anchors stable through capacity and print states
+- Owner observed jumping primary actions when conditional Add changes variant, becomes icon-only or disappears.
+- Next time: keep same mounted controls, labels/roles and responsive grid slots across zero/one/two assets; disabled when unavailable; use pinned VUI reserved indicator geometry. Measure rectangles and label center during real actions, retain paper anchor. Only intentional viewport/text reflow permitted.
+- Evidence: Batch 12 browser artifact 15546552018, owner review; Batch 13 candidate and regression awaiting hosted verification.

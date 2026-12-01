@@ -22,7 +22,7 @@ test('real images, half-sheet default, immutable mm layout, rotation and indepen
  const second=page.getByTestId('placement-1');
  await expect(second).toHaveAttribute('data-x','5');
  await expect(second).toHaveAttribute('data-y','155');
- await expect(page.getByRole('button',{name:'Добавить картинку'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeDisabled();
  await mkdir('evidence',{recursive:true});
  await page.screenshot({path:'evidence/editor-landscape.png'});
  await page.setViewportSize({width:768,height:1024});
@@ -47,7 +47,8 @@ test('compact phone keeps essential controls visible, 48px targets and stable pa
  const print=page.getByRole('button',{name:'Распечатать'});
  await expect(pick).toBeInViewport({ratio:1});
  await expect(pick).toHaveAttribute('data-variant','prominent');
- await expect(print).toHaveCount(0);
+ await expect(print).toBeVisible();
+ await expect(print).toBeDisabled();
  await mkdir('evidence',{recursive:true});
  await page.screenshot({path:'evidence/editor-narrow-empty.png'});
  await add(page);
@@ -129,7 +130,7 @@ test('child-facing copy and atomic local draft survive reload, edits and deletio
  await expect(shell).toHaveAttribute('data-draft-state','saved');await page.reload();
  await expect(page.getByTestId('placement-0')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Распечатать'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Распечатать'})).toBeDisabled();
 });
 
 test('wallpaper is bundled, decorative, and print label fits on every target screen',async({page})=>{
@@ -219,4 +220,60 @@ test('Russian product identity and the ordinary editor path',async({page})=>{
  await expect(page.getByRole('dialog',{name:'Удалить картинку?'})).toBeVisible();
  await page.getByRole('button',{name:'Оставить'}).click();
  await expect(page.getByTestId('placement-0')).toBeVisible();
+});
+
+test('both primary buttons keep their geometry from empty to one/two drawings, delete, undo and print',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ await page.evaluate(()=>document.fonts.ready);
+ const pick=page.getByRole('button',{name:'Добавить картинку'});
+ const print=page.locator('.print-submit');
+ const paper=page.getByTestId('sheet');
+ const anchors=async()=>Promise.all([pick.boundingBox(),print.boundingBox(),paper.boundingBox()]);
+ const baseline=await anchors();
+ expect(baseline.every(Boolean)).toBe(true);
+ const [a,b]=baseline;expect(a!.x).toBeCloseTo(b!.x,1);expect(a!.width).toBeCloseTo(b!.width,1);expect(a!.height).toBeCloseTo(b!.height,1);
+ expect(a!.y+a!.height).toBeLessThan(b!.y);
+ async function stable(){
+  const current=await anchors();
+  for(let i=0;i<baseline.length;i++)for(const k of ['x','y','width','height'] as const)
+   expect(Math.abs(current[i]![k]-baseline[i]![k])).toBeLessThanOrEqual(1);
+  await expect(pick).toBeInViewport({ratio:1});await expect(print).toBeInViewport({ratio:1});
+  for(const control of [pick,print]){
+   const offset=await control.evaluate(el=>{
+    const text=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent?.trim());
+    if(!text)return Infinity;const range=document.createRange();range.selectNodeContents(text);
+    const label=range.getBoundingClientRect(),button=el.getBoundingClientRect();
+    return Math.abs(label.x+label.width/2-button.x-button.width/2);
+   });
+   expect(offset).toBeLessThanOrEqual(1);
+  }
+ }
+ await expect(pick).toBeEnabled();await expect(print).toBeDisabled();await stable();
+ await mkdir('evidence',{recursive:true});await page.screenshot({path:'evidence/editor-actions-empty.png'});
+ // Observe the real file chooser pending state before selecting an image.
+ const chooser=page.waitForEvent('filechooser');await pick.click();await expect(pick).toHaveAttribute('aria-busy','true');await stable();
+ const fixture=Buffer.from((await readFile('fixtures/pattern.b64','utf8')).trim(),'base64');
+ await (await chooser).setFiles({name:'pattern.png',mimeType:'image/png',buffer:fixture});
+ await expect(page.getByTestId('placement-0')).toBeVisible();await expect(print).toBeEnabled();await stable();
+ await page.screenshot({path:'evidence/editor-actions-one.png'});
+ await add(page);await expect(page.getByTestId('placement-1')).toBeVisible();await expect(pick).toBeDisabled();await stable();
+ await page.screenshot({path:'evidence/editor-actions-two.png'});
+ await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await page.getByRole('button',{name:'Подтвердить удаление'}).click();
+ await expect(page.getByTestId('placement-1')).toHaveCount(0);await expect(pick).toBeEnabled();await stable();
+ await page.getByRole('button',{name:'Отменить действие'}).click();await expect(pick).toBeDisabled();await stable();
+ // Observe actual browser print state transitions with the real renderer.
+ await page.evaluate(()=>{
+  const main=document.querySelector('[data-print-state]')!,nodes=['.print-add','.print-submit','[data-testid="sheet"]'].map(s=>document.querySelector(s)!);
+  const observations:{state:string;rects:{x:number;y:number;width:number;height:number}[]}[]=[];
+  const observe=()=>observations.push({state:main.getAttribute('data-print-state')!,rects:nodes.map(n=>{const {x,y,width,height}=n.getBoundingClientRect();return {x,y,width,height};})});
+  observe();new MutationObserver(observe).observe(main,{attributes:true,attributeFilter:['data-print-state']});
+  Object.defineProperty(window,'__printGeometry',{value:observations});
+ });
+ const downloading=page.waitForEvent('download');await print.click();await downloading;
+ await expect(print).toHaveText('Распечатать');await expect(print).toBeEnabled();await stable();
+ const transitions=await page.evaluate(()=>(window as unknown as {__printGeometry:{state:string;rects:{x:number;y:number;width:number;height:number}[]}[]}).__printGeometry);
+ expect(transitions.some(x=>x.state==='preparing')).toBe(true);
+ for(const entry of transitions)for(let i=0;i<entry.rects.length;i++)for(const k of ['x','y','width','height'] as const)
+  expect(Math.abs(entry.rects[i][k]-baseline[i]![k])).toBeLessThanOrEqual(1);
 });
