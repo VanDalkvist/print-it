@@ -128,3 +128,27 @@ test('child-facing copy and atomic local draft survive reload, edits and deletio
  await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Распечатать'})).toHaveCount(0);
 });
+
+test('wallpaper is bundled, decorative, and print label fits on every target screen',async({page})=>{
+ await page.setViewportSize({width:320,height:592});await page.goto('/');await add(page);
+ const shell=page.locator('.print-shell'),print=page.getByRole('button',{name:'Распечатать'});
+ await expect(print).toBeVisible();
+ const artwork=await shell.evaluate(el=>{const style=getComputedStyle(el,'::before');return {url:style.backgroundImage,events:style.pointerEvents};});
+ expect(artwork.url).toMatch(/love-wallpaper|data:image\/svg\+xml/);expect(artwork.events).toBe('none');
+ const loaded=await shell.evaluate(async(el)=>{const bg=getComputedStyle(el,'::before').backgroundImage;const url=bg.slice(4,-1).replace(/^["']|["']$/g,'');const img=new Image();img.src=url;await img.decode();return img.naturalWidth>0;});
+ expect(loaded).toBe(true);
+ for(const [width,height] of [[320,592],[390,844],[768,1024],[1024,768],[640,360]]){
+  await page.setViewportSize({width,height});
+  await expect(print).toBeInViewport({ratio:1});
+  const b=await print.boundingBox();expect(b!.height).toBeGreaterThanOrEqual(width>=600&&height>=600?64:48);
+  const lines=await print.evaluate(el=>{const text=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.textContent?.includes('Распечатать'));if(!text)return -1;const r=document.createRange();r.selectNodeContents(text);return r.getClientRects().length;});
+  expect(lines).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if(width===768){
+   const paper=await page.getByTestId('sheet').boundingBox();const controls=await page.locator('.print-controls').boundingBox();
+   expect(paper!.width).toBeGreaterThan(510);expect(controls!.y).toBeGreaterThanOrEqual(paper!.y+paper!.height-1);
+  }
+ }
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'evidence/editor-wallpaper-phone.png'});
+ await page.setViewportSize({width:768,height:1024});await page.screenshot({path:'evidence/editor-wallpaper-tablet.png'});
+});
