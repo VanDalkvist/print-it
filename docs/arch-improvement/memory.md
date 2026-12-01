@@ -33,3 +33,6 @@ VUI source scope checks correctly reject generated Android web files. Run unchan
 - Owner observed jumping primary actions when conditional Add changes variant, becomes icon-only or disappears.
 - Next time: keep same mounted controls, labels/roles and responsive grid slots across zero/one/two assets; disabled when unavailable; use pinned VUI reserved indicator geometry. Measure rectangles and label center during real actions, retain paper anchor. Only intentional viewport/text reflow permitted.
 - Evidence: Batch 12 browser artifact 15546552018, owner review; Batch 13 candidate and regression awaiting hosted verification.
+
+## 2026-12-02 — Resolve semantic tokens from the exact consumer pin
+- Batch14 run 46765381216 lint rejected undefined --line. Actual pinned VUI 03073cb25770df426bbcaa539c89a059ef68de1e uses --border for dividers. Before editing CSS, verify every new var() against pinned tokens and actual compiled lint. Keep the source gate; do not add aliases/suppressions for guessed names. Candidate R1 verification pending.
