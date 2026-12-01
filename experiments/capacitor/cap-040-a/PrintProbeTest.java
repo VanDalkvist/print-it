@@ -296,6 +296,26 @@ public class PrintProbeTest {
         intent.setClipData(android.content.ClipData.newRawUri("fixture",uri));
         return intent;
     }
+    private android.graphics.Rect[] dockBounds(UiDevice device) {
+        String[] labels={"Отменить действие","Удалить картинку","Уменьшить на 1 см","Увеличить на 1 см","Добавить картинку","Распечатать"};
+        android.graphics.Rect[] bounds=new android.graphics.Rect[labels.length];
+        device.waitForIdle();
+        for(int i=0;i<labels.length;i++){
+            UiObject2 button=device.findObject(By.text(labels[i]));
+            if(button==null)button=device.findObject(By.desc(labels[i]));
+            assertNotNull("dock action absent: "+labels[i],button);
+            bounds[i]=button.getVisibleBounds();
+        }
+        return bounds;
+    }
+    private void assertStableDock(android.graphics.Rect[] expected,UiDevice device) {
+        android.graphics.Rect[] actual=dockBounds(device);
+        for(int i=0;i<expected.length;i++){
+            android.graphics.Rect a=expected[i],b=actual[i];
+            assertTrue("dock action shifted: "+i+" "+a+" -> "+b,
+                Math.abs(a.left-b.left)<=1&&Math.abs(a.top-b.top)<=1&&Math.abs(a.right-b.right)<=1&&Math.abs(a.bottom-b.bottom)<=1);
+        }
+    }
     @Test public void sharedImageColdAndWarm() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
@@ -316,14 +336,15 @@ public class PrintProbeTest {
             assertTrue("warm share did not add second drawing",device.wait(Until.hasObject(By.desc("Рисунок 2")),30000)
                 ||device.wait(Until.hasObject(By.text("Рисунок 2")),10000));
             capture(device,"share-warm");awaitDraftCommit(activity);
+            android.graphics.Rect[] stableDock=dockBounds(device);
             context.startActivity(sharedImage("input-probe.png","image/png"));
             assertTrue("full sheet did not reject incoming image",device.wait(Until.hasObject(By.text("На листе уже два рисунка.")),20000));
-            capture(device,"share-full");
+            capture(device,"share-full");assertStableDock(stableDock,device);
             Intent link=new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(context.getPackageName())
                 .putExtra(Intent.EXTRA_TEXT,"https://example.invalid").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
             context.startActivity(link);
             assertTrue("link recovery not shown",device.wait(Until.hasObject(By.text("Сохрани картинку и добавь её с устройства.")),20000));
-            capture(device,"share-link");
+            capture(device,"share-link");assertStableDock(stableDock,device);
             resetShareFixture(device,activity);
         }finally{inst.runOnMainSync(activity::finish);}
     }

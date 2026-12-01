@@ -36,3 +36,6 @@ VUI source scope checks correctly reject generated Android web files. Run unchan
 
 ## 2026-12-02 — Resolve semantic tokens from the exact consumer pin
 - Batch14 run 46765381216 lint rejected undefined --line. Actual pinned VUI 03073cb25770df426bbcaa539c89a059ef68de1e uses --border for dividers. Before editing CSS, verify every new var() against pinned tokens and actual compiled lint. Keep the source gate; do not add aliases/suppressions for guessed names. Candidate R1 verification pending.
+
+## 2026-12-02 — Reserve complete status line boxes
+- Batch14-R1 native accessibility XML showed 6–7px displacement for two-line link recovery message; 2.5em reserve was shorter than two 1.5em line boxes. Reserve 3em; assert real native control bounds before/after error. Preserve wrapping for accessibility. Evidence run 46766652015 artifact 15549767994; fix verification pending.

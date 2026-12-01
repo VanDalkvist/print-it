@@ -26,7 +26,7 @@
 .print-action-row>.print-touch{width:100%;min-width:0;min-height:var(--print-hit);white-space:normal;text-align:center}
 .print-add[data-variant="text"]{box-shadow:inset 0 0 0 1px var(--ink-soft)}
 .print-add-balance{width:1em;height:1em;flex:none}
-.print-status{min-height:2.5em;margin:0;text-align:center}
+.print-status{min-height:3em;margin:0;text-align:center}
 .print-placement{touch-action:none;cursor:grab}
 .print-placement:active{cursor:grabbing}
 .print-placement:focus-visible{outline:2px solid currentColor;outline-offset:2px}
