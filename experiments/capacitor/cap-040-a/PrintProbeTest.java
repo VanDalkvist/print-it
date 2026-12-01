@@ -274,9 +274,11 @@ public class PrintProbeTest {
         File target=new File(dir,file);
         try(InputStream in=context.getAssets().open(file);OutputStream out=new FileOutputStream(target)){in.transferTo(out);}
         android.net.Uri uri=androidx.core.content.FileProvider.getUriForFile(context,context.getPackageName()+".probe-files",target);
-        return new Intent(Intent.ACTION_SEND).setType(type).setPackage(context.getPackageName())
-            .putExtra(Intent.EXTRA_STREAM,uri).setClipData(android.content.ClipData.newRawUri("fixture",uri))
+        Intent intent=new Intent(Intent.ACTION_SEND).setType(type).setPackage(context.getPackageName())
+            .putExtra(Intent.EXTRA_STREAM,uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.setClipData(android.content.ClipData.newRawUri("fixture",uri));
+        return intent;
     }
     @Test public void sharedImageColdAndWarm() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());

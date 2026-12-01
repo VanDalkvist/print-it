@@ -21,3 +21,10 @@ VUI source scope checks correctly reject generated Android web files. Run unchan
 - Cause: TypeScript retains narrowing across opaque update() side effects; see https://github.com/microsoft/TypeScript/issues/9998.
 - Use next time: use the typed snapshot query after async mutation; keep state guards and strict checks; run focused session compile before expensive Android CI. Preserve watcher, failure and duplicate-submission behavioral assertions.
 - Evidence: run 46690583171; isolated TS 5.8.3 reproduction RED/GREEN; pinned hosted verification pending.
+
+## 2026-12-02 — Check Android Java API return types before chaining
+- Context: native ACTION_SEND instrumentation test.
+- Symptom: javac void cannot be dereferenced at PrintProbeTest.java:279, run 46743112419 attempt 2.
+- Cause: Intent.setClipData(ClipData) returns void (https://developer.android.com/reference/android/content/Intent#setClipData(android.content.ClipData)), unlike setType/putExtra/addFlags.
+- Next time: verify actual Android SDK signatures, use standalone call for void mutators; compile app and instrumentation against pinned SDK before claiming readiness. Preserve URI grants and test assertions.
+- Evidence: attempt 2 passed Gradle dependencies, web 10/10, native app compilation; instrumentation compile failed. Fixed source, hosted rerun pending.
