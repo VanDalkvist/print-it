@@ -183,7 +183,17 @@ public class PrintProbeTest {
             capture(device,"editor-entry");
             assertNotNull("editor import button absent",pick);pick.click();
             selectPickerFixture(device,"print-it-pattern.png");
-            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("18 × 13,5 см")),30000));
+            assertTrue("decoded asset did not enter editor",device.wait(Until.hasObject(By.text("Рисунок 1")),30000));
+            // WebView may expose one text node or several adjacent glyph runs.
+            BySelector inspector=By.text("Размер рисунка");
+            assertTrue("size inspector absent",device.wait(Until.hasObject(inspector),10000));
+            device.waitForIdle();
+            UiObject2 size=device.findObject(inspector);
+            assertNotNull("size inspector absent",size);
+            boolean exact=size.hasObject(By.text("18 × 13,5 см"));
+            boolean fragments=size.hasObject(By.text("18")) && size.hasObject(By.text(" × "))
+                && size.hasObject(By.text("13,5")) && size.hasObject(By.text(" см"));
+            assertTrue("initial physical size differs from 18 × 13,5 см",exact||fragments);
             capture(device,"editor-sheet");
             UiObject2 print=device.wait(Until.findObject(By.text("Печать")),10000);
             assertNotNull("editor print action absent",print);print.click();
