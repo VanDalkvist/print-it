@@ -248,20 +248,24 @@ public class PrintProbeTest {
     }
 
     private void clearEditor(UiDevice device,android.app.Activity activity) throws Exception {
+        boolean changed=false;
         for(int i=0;i<2;i++){
             UiObject2 drawing=device.findObject(By.desc("Рисунок 1"));
             if(drawing==null)drawing=device.findObject(By.text("Рисунок 1"));
             if(drawing==null)break;
             drawing.click();
-            UiObject2 remove=device.wait(Until.findObject(By.desc("Удалить картинку")),10000);
+            UiObject2 remove=device.wait(Until.findObject(By.desc("Удалить картинку")),5000);
+            if(remove==null)remove=device.findObject(By.text("Удалить картинку"));
             assertNotNull("delete action absent",remove);remove.click();
             UiObject2 confirm=device.wait(Until.findObject(By.desc("Подтвердить удаление")),10000);
             if(confirm==null)confirm=device.findObject(By.text("Удалить"));
-            assertNotNull("delete confirmation absent",confirm);confirm.click();device.waitForIdle();
+            assertNotNull("delete confirmation absent",confirm);confirm.click();changed=true;device.waitForIdle();
+            awaitDraftCommit(activity);
         }
         assertTrue("draft not empty",device.wait(Until.hasObject(By.text("Добавить картинку")),10000));
         // An empty untouched draft can be idle; wait only when actual edits occurred.
-        if(device.hasObject(By.desc("Рисунок 1")))fail("drawing remains after clear");
+        if(device.hasObject(By.desc("Рисунок 1"))||device.hasObject(By.text("Рисунок 1")))fail("drawing remains after clear");
+        if(changed)awaitDraftCommit(activity);
     }
     private Intent sharedImage(String file,String type) throws IOException {
         File dir=new File(context.getCacheDir(),"probe-input");
@@ -281,12 +285,6 @@ public class PrintProbeTest {
         assertTrue("editor unavailable",device.wait(Until.hasObject(By.pkg(context.getPackageName())),20000));
         device.wait(Until.hasObject(By.text("Добавить картинку")),5000);
         clearEditor(device,initial);
-        // Persist any cleanup before relaunch; no production data is used.
-        if(device.hasObject(By.desc("Отменить действие"))){
-            // The native test can start with a prior draft from another test.
-            // The final cold import assertion is based on one actual asset.
-            android.os.SystemClock.sleep(300);
-        }
         inst.runOnMainSync(initial::finish);inst.waitForIdleSync();
         Intent cold=sharedImage("input-probe.png","image/png");
         assertNotNull("ACTION_SEND is not a registered target",cold.resolveActivity(context.getPackageManager()));

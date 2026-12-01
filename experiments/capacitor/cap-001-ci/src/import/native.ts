@@ -30,7 +30,8 @@ export async function attachNativeShares(port:NativeImagePort,session:EditorSess
   void drain();
   return ()=>{closed=true;unsubscribe();void listener.remove();};
  }catch{
-  unsubscribe();void drain();
-  return ()=>{closed=true;};
+  // Keep initial pending intake reachable even when event registration fails.
+  void drain();
+  return ()=>{closed=true;unsubscribe();};
  }
 }
