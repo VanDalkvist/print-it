@@ -102,3 +102,10 @@ test('closed dialog without receipt remains unknown, deselection survives draft 
  await editor.print();assert.equal(editor.getSnapshot().printState,'unknown');
  editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'idle');
 });
+
+test('failed print job watch releases active status without resubmitting',async()=>{
+ let submitted=0,watched=0;
+ const editor=createEditor({pick:async()=>({status:'asset',asset:fixture('a')}),render:async()=>({bytes:new Uint8Array([1]),bounds:{left:5,top:5,right:185,bottom:140}}),print:async()=>{submitted++;return {status:'dialog_closed',jobId:'job-b'};},watchPrintJob:async(id)=>{assert.equal(id,'job-b');watched++;throw Error('unavailable');}});
+ await editor.pick();await editor.print();assert.equal(watched,1);assert.equal(editor.getSnapshot().printState,'unknown');assert.equal(editor.getSnapshot().busy,null);
+ await editor.print();assert.equal(submitted,1);editor.dismissPrintStatus();assert.equal(editor.getSnapshot().printState,'idle');
+});

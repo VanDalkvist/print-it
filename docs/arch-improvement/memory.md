@@ -14,3 +14,10 @@
 
 ## 2026-11-30 — verify source before generated packaging
 VUI source scope checks correctly reject generated Android web files. Run unchanged consumer gate on web source and compiled CSS before generating native artifacts, then independently compare packaged web bytes and permissions. Download real CI evidence before changing gates. Preserve distinction between JVM IO probes and actual Android callbacks. Evidence: run 46419312802, CAP-001-CI receipt.
+
+## 2026-12-01 — Read a fresh session snapshot after async state transitions
+- Context: Batch 11 print tracking.
+- Symptom: TS2367 idle vs checking in strict session compile.
+- Cause: TypeScript retains narrowing across opaque update() side effects; see https://github.com/microsoft/TypeScript/issues/9998.
+- Use next time: use the typed snapshot query after async mutation; keep state guards and strict checks; run focused session compile before expensive Android CI. Preserve watcher, failure and duplicate-submission behavioral assertions.
+- Evidence: run 46690583171; isolated TS 5.8.3 reproduction RED/GREEN; pinned hosted verification pending.

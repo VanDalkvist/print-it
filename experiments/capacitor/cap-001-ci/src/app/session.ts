@@ -5,6 +5,7 @@ export type DraftStatus='idle'|'saving'|'saved'|'save_failed'|'restore_failed';
 export type EditorState=Readonly<{sheet:Sheet;assets:readonly ImageAsset[];selected:string|null;busy:'import'|'print'|null;error:string;status:'dialog_closed'|'downloaded'|'';printState:PrintState;draftStatus:DraftStatus;canUndo:boolean}>;
 export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
  let state:EditorState=Object.freeze({sheet:draft?.sheet??Object.freeze([]),assets:draft?.assets??Object.freeze([]),selected:draft?.selected??null,busy:null,error:'',status:'',printState:'idle',draftStatus:draft?'saved':'idle',canUndo:false});
+ const getSnapshot=():EditorState=>state;
  const listeners=new Set<()=>void>();
  function update(patch:Partial<EditorState>){state=Object.freeze({...state,...patch});for(const listener of listeners)listener();}
  const history:DraftSnapshot[]=[];
@@ -51,14 +52,14 @@ export function createEditor(ports:EditorPorts,draft?:DraftSnapshot){
     update({status:'dialog_closed',printState:ports.watchPrintJob?'checking':'unknown'});
    }else throw Error('invalid outcome');
   }catch{update({printState:'failed'});}finally{update({busy:null});}
-  if(receipt&&typeof receipt==='object'&&receipt.jobId&&ports.watchPrintJob&&state.printState==='checking'){
+  if(receipt&&typeof receipt==='object'&&receipt.jobId&&ports.watchPrintJob&&getSnapshot().printState==='checking'){
    try{
     const terminal=await ports.watchPrintJob(receipt.jobId,printState=>{if(printActive(state.printState))update({printState});});
     update({printState:terminal});
    }catch{update({printState:'unknown'});}
   }
  }
- return {getSnapshot:()=>state,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,print,undo,
+ return {getSnapshot,subscribe:(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener);};},pick,print,undo,
  dismissPrintStatus:()=>{if(!printActive(state.printState))update({printState:'idle'});},
  deselect:()=>{if(!state.busy&&state.selected!==null)update({selected:null});},
  setDraftStatus:(draftStatus:DraftStatus)=>{if(state.draftStatus!==draftStatus)update({draftStatus});},
