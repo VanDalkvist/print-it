@@ -14,9 +14,11 @@
 .print-inspector{min-height:var(--print-hit);min-width:0}
 .print-inspector[data-empty="true"]{visibility:hidden}
 .print-selection,.print-size-row,.print-action-row{display:flex;align-items:center;justify-content:center;gap:var(--space-1,4px);flex-wrap:wrap}
-.print-size-row{display:grid;grid-template-columns:var(--print-hit) minmax(0,1fr) var(--print-hit) var(--print-hit);gap:var(--space-1,4px)}
+.print-size-row{display:grid;grid-template-columns:var(--print-hit) minmax(0,1fr) var(--print-hit);gap:var(--space-1,4px)}
 .print-dimensions{flex:1;min-width:0;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .print-touch{min-width:var(--print-hit);min-height:var(--print-hit);height:auto;justify-content:center;overflow-wrap:anywhere}
+.print-history-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1,4px);min-width:0}
+.print-history-row>.ui-type-compact{flex-basis:100%;text-align:center}
 .print-actions{min-width:0}
 .print-action-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(max-content,1.25fr);align-items:stretch}
 .print-action-row[data-empty="true"] .print-add{grid-column:1 / -1;justify-self:center}
@@ -42,7 +44,7 @@
  .print-size-row{gap:0}
  }
 @media(max-width:300px){
- .print-size-row{grid-template-columns:repeat(3,minmax(var(--print-hit),1fr))}
+ .print-size-row{grid-template-columns:repeat(2,minmax(var(--print-hit),1fr))}
  .print-dimensions{grid-column:1/-1;grid-row:1}
  .print-action-row{grid-template-columns:minmax(0,1fr)}
  .print-submit{grid-column:1}

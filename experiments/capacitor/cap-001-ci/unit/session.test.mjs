@@ -65,3 +65,23 @@ test('restore rejects invalid coordinates, selection, orphaned and duplicate ass
  for(const draft of [{...valid,version:2},{...valid,selected:'b'},{...valid,assets:[]},{...valid,sheet:[{...valid.sheet[0],x:NaN}]},{...valid,sheet:[{...valid.sheet[0],h:100}]},{...valid,assets:[fixture('a'),fixture('a')],sheet:[valid.sheet[0],valid.sheet[0]]}])assert.throws(()=>decodeDraft(draft));
  assert.equal(decodeDraft(undefined),undefined);
 });
+
+test('undo restores original asset and exact geometry, no-op and selection do not consume history',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);
+ await editor.pick();const original=editor.getSnapshot();
+ assert.equal(original.canUndo,true);
+ editor.select('a');editor.move('a',5,5);
+ editor.move('a',20,30);editor.resize('a',100);editor.remove('a');
+ assert.equal(editor.getSnapshot().assets.length,0);
+ editor.undo();assert.deepEqual(editor.getSnapshot().sheet[0],{id:'a',x:20,y:30,w:100,h:75});assert.equal(editor.getSnapshot().assets[0],original.assets[0]);
+ editor.undo();assert.equal(editor.getSnapshot().sheet[0].w,180);
+ editor.undo();assert.deepEqual(editor.getSnapshot().sheet,original.sheet);
+ editor.undo();assert.equal(editor.getSnapshot().sheet.length,0);assert.equal(editor.getSnapshot().canUndo,false);
+});
+test('undo produces an autosaved snapshot and ignores in-flight print',async()=>{
+ const {editor}=harness([{status:'asset',asset:fixture('a')}]);const writes=[];
+ attachAutosave(editor,{load:async()=>undefined,save:async d=>{writes.push(d);}});
+ await editor.pick();await tick();editor.remove('a');await tick();editor.undo();await tick();
+ assert.equal(writes.at(-1).assets[0].id,'a');assert.equal(writes.at(-1).sheet[0].w,180);
+ const printing=editor.print();editor.undo();await printing;assert.equal(editor.getSnapshot().sheet.length,1);
+});

@@ -47,22 +47,35 @@ public final class CalibrationPrintPlugin extends Plugin {
         if(destroyed||getActivity().isFinishing()){call.reject("Activity unavailable");return;}
         if(active!=null){call.reject("Print dialog busy");return;}
         active=call;
+        final android.app.Activity activity=getActivity();
         try {
-            String filename=calibration?"print-it-calibration.pdf":"print-it-editor.pdf";
-            ExactPrintAdapter adapter=new ExactPrintAdapter(getActivity(),pdf,io,
-                ()->getActivity().runOnUiThread(()->finish(call)),bounds,filename);
-            PrintManager manager=(PrintManager)getActivity().getSystemService(Context.PRINT_SERVICE);
+            io.execute(()->{
+                try{
+                    String filename=calibration?"print-it-calibration.pdf":"print-it-editor.pdf";
+                    ExactPrintAdapter adapter=new ExactPrintAdapter(activity.getApplicationContext(),pdf,io,
+                        ()->activity.runOnUiThread(()->finish(call)),bounds,filename);
+                    if(calibration){try(OutputStream out=activity.openFileOutput("bridge-source.pdf",Context.MODE_PRIVATE)){out.write(pdf);}}
+                    activity.runOnUiThread(()->launchPrepared(call,activity,adapter,calibration));
+                }catch(IOException|RuntimeException e){
+                    activity.runOnUiThread(()->failActive(call));
+                }
+            });
+        }catch(RuntimeException e){failActive(call);}
+    }
+    private void failActive(PluginCall call){
+        if(active==call){active=null;call.reject("Unable to open print dialog");}
+    }
+    private void launchPrepared(PluginCall call,android.app.Activity activity,ExactPrintAdapter adapter,boolean calibration){
+        if(destroyed||active!=call||activity.isFinishing()||activity.isDestroyed()){failActive(call);return;}
+        try{
+            PrintManager manager=(PrintManager)activity.getSystemService(Context.PRINT_SERVICE);
             if(manager==null)throw new IOException("print_service");
-            // Synthetic evidence: preserve the real WebView-produced bytes for independent rasterization.
-            if(calibration){try(OutputStream out=getActivity().openFileOutput("bridge-source.pdf",Context.MODE_PRIVATE)){out.write(pdf);}}
             PrintJob job=manager.print(calibration?"print-it-bridge":"print-it-editor",adapter,new PrintAttributes.Builder()
                 .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
                 .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                 .setResolution(new PrintAttributes.Resolution("probe","probe",300,300)).build());
             if(job==null)throw new IOException("print_job");
-        } catch(IOException|RuntimeException e) {
-            if(active==call){active=null;call.reject("Unable to open calibration print dialog");}
-        }
+        }catch(IOException|RuntimeException e){failActive(call);}
     }
     private void finish(PluginCall call) {
         if(active!=call||destroyed)return;

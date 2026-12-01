@@ -36,6 +36,7 @@ test('real images, half-sheet default, immutable mm layout, rotation and indepen
  await expect(page.getByText('PDF сформирован.',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Распечатать'})).toBeEnabled();
  await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await page.getByRole('button',{name:'Подтвердить удаление'}).click();
  await expect(second).toHaveCount(0);
  await expect(first).toHaveAttribute('data-w','190');
 });
@@ -54,7 +55,7 @@ test('compact phone keeps essential controls visible, 48px targets and stable pa
  await expect(print).toBeInViewport({ratio:1});
  await expect(pick).toBeInViewport({ratio:1});
  await expect(print).toHaveAttribute('data-variant','prominent');
- for(const name of ['Уменьшить на 1 см','Увеличить на 1 см','Удалить картинку','Добавить картинку','Распечатать']){
+ for(const name of ['Уменьшить на 1 см','Увеличить на 1 см','Отменить действие','Удалить картинку','Добавить картинку','Распечатать']){
   const button=page.getByRole('button',{name});await expect(button).toBeInViewport({ratio:1});
   const box=await button.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(48);expect(box!.height).toBeGreaterThanOrEqual(48);
  }
@@ -115,14 +116,16 @@ test('child-facing copy and atomic local draft survive reload, edits and deletio
  const first=page.getByTestId('placement-0');await first.focus();await first.press('ArrowDown');
  const shell=page.locator('[data-draft-state]');await expect(shell).toHaveAttribute('data-draft-state','saved');
  await page.reload();await expect(first).toHaveAttribute('data-w','190');await expect(first).toHaveAttribute('data-y','6');
- await expect(first.locator('image')).toHaveAttribute('href',/^data:image\/png;base64,/);
+ await expect(first.locator('image')).toHaveAttribute('href',/^blob:/);
  await expect(page.getByRole('button',{name:'Распечатать'})).toBeVisible();
  await expect(page.getByRole('button',{name:/PDF/i})).toHaveCount(0);
  await add(page);await expect(page.getByTestId('placement-1')).toHaveAttribute('data-y','155');
  await expect(shell).toHaveAttribute('data-draft-state','saved');
  await page.reload();await expect(page.getByTestId('placement-1')).toHaveAttribute('aria-pressed','true');
  await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await page.getByRole('button',{name:'Подтвердить удаление'}).click();
  await page.getByRole('button',{name:'Удалить картинку'}).click();
+ await page.getByRole('button',{name:'Подтвердить удаление'}).click();
  await expect(shell).toHaveAttribute('data-draft-state','saved');await page.reload();
  await expect(page.getByTestId('placement-0')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Добавить картинку'})).toBeVisible();
@@ -151,4 +154,39 @@ test('wallpaper is bundled, decorative, and print label fits on every target scr
  }
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'evidence/editor-wallpaper-phone.png'});
  await page.setViewportSize({width:768,height:1024});await page.screenshot({path:'evidence/editor-wallpaper-tablet.png'});
+});
+
+test('large image drag previews without draft writes, one undo per gesture, protected delete',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  const put=IDBObjectStore.prototype.put;
+  Object.defineProperty(window,'__draftWrites',{value:0,writable:true});
+  IDBObjectStore.prototype.put=function(...args:Parameters<IDBObjectStore['put']>){if(this.name==='drafts')(window as unknown as {__draftWrites:number}).__draftWrites++;return put.apply(this,args);};
+ });
+ await page.goto('/');
+ const chooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Добавить картинку'}).click();
+ const data=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=3000;c.height=2250;const ctx=c.getContext('2d')!;const im=ctx.createImageData(c.width,c.height);for(let i=0;i<im.data.length;i+=4){im.data[i]=(i*17+i/1024)%256;im.data[i+1]=(i/4)%256;im.data[i+2]=(i/256)%256;im.data[i+3]=255;}ctx.putImageData(im,0,0);return c.toDataURL('image/png').split(',')[1];});
+ await (await chooser).setFiles({name:'large.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+ const placement=page.getByTestId('placement-0'),image=placement.locator('image'),shell=page.locator('.print-shell');
+ await expect(image).toHaveAttribute('href',/^blob:/);await expect(shell).toHaveAttribute('data-draft-state','saved');
+ const href=await image.getAttribute('href');
+ const dimensions=await image.evaluate(async node=>{const img=new Image();img.src=node.getAttribute('href')!;await img.decode();return [img.naturalWidth,img.naturalHeight];});
+ expect(dimensions).toEqual([1024,768]);
+ const writes=()=>page.evaluate(()=>(window as unknown as {__draftWrites:number}).__draftWrites);
+ const before=await writes(),paper=await page.getByTestId('sheet').boundingBox();const k=paper!.width/210;
+ const x=paper!.x+60*k,y=paper!.y+50*k;
+ await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+10*k,y+30*k,{steps:30});
+ await expect(shell).toHaveAttribute('data-gesture','active');
+ await expect.poll(async()=>Number(await placement.getAttribute('data-y'))).toBeCloseTo(35,1);
+ expect(await writes()).toBe(before);await expect(image).toHaveAttribute('href',href!);
+ await page.mouse.up();await expect(shell).toHaveAttribute('data-draft-state','saved');expect(await writes()).toBe(before+1);
+ await page.getByRole('button',{name:'Отменить действие'}).click();await expect(placement).toHaveAttribute('data-y','5');
+ await page.getByRole('button',{name:'Удалить картинку'}).click();await expect(placement).toHaveCount(1);
+ await page.getByRole('button',{name:'Оставить'}).click();await expect(placement).toHaveCount(1);
+ await page.getByRole('button',{name:'Удалить картинку'}).click();await page.getByRole('button',{name:'Подтвердить удаление'}).click();
+ await expect(placement).toHaveCount(0);
+ await page.getByRole('button',{name:'Отменить действие'}).click();await expect(placement).toHaveAttribute('data-y','5');
+ await expect(shell).toHaveAttribute('data-draft-state','saved');
+ await page.reload();await expect(placement).toHaveAttribute('data-y','5');
+ await expect(image).toHaveAttribute('href',/^blob:/);
 });

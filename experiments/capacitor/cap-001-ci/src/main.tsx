@@ -9,7 +9,7 @@ import {attachAutosave} from './app/autosave';
 import {createDraftStore} from './storage/draft-store';
 import type {EditorPorts} from './app/contracts';
 import {Editor} from './editor/Editor';
-import {renderSheet} from './pdf/render';
+import {renderInWorker} from './pdf/worker-renderer';
 import {createNativeImageSource,type NativeImagePort} from './import/native';
 import {createBrowserImageSource} from './import/browser';
 import {createNativePrintGateway,createBrowserPrintGateway,printCalibration,type NativePrintPort} from './print/gateway';
@@ -42,7 +42,7 @@ const imagePort=native&&Capacitor.isPluginAvailable('ImageImport')?registerPlugi
 const browserCalibration=createBrowserPrintGateway('calibration.pdf');
 const ports:EditorPorts={
  pick:native?(imagePort?createNativeImageSource(imagePort):async()=>{throw Error('image_import_unavailable');}):createBrowserImageSource(()=>crypto.randomUUID()),
- render:renderSheet,
+ render:renderInWorker,
  print:native?(printPort?createNativePrintGateway(printPort):async()=>{throw Error('print_unavailable');}):createBrowserPrintGateway('print-it-editor.pdf')
 };
 async function saveCalibration(){
