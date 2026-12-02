@@ -67,7 +67,7 @@ export function Editor({session,retrySave}:{session:EditorSession;retrySave:()=>
  return <main aria-label="Лист для печати" data-draft-state={state.draftStatus} data-gesture={dragging?'active':'idle'} data-print-state={state.printState} className="print-shell bg-ground text-ink font-sans p-scene">
   <div className="print-workspace">
    <div className="print-sheet-area">
-    <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист" data-testid="sheet" onPointerMove={move} onPointerUp={e=>stop(e,true)} onPointerCancel={e=>stop(e)} onLostPointerCapture={e=>stop(e)}>
+    <svg ref={svg} viewBox="0 0 210 297" className="print-sheet" aria-label="Лист" data-testid="sheet" onPointerMove={move} onPointerUp={e=>stop(e,true)} onPointerCancel={e=>stop(e)} onLostPointerCapture={e=>{if(e.target===e.currentTarget)stop(e);}}>
      <rect width="210" height="297" fill="var(--print-paper)" onPointerDown={()=>{if(!busy&&!confirming)session.deselect();}}/>
      {placements.map((p,i)=>{
       const a=state.assets.find(a=>a.id===p.id);if(!a)return null;
