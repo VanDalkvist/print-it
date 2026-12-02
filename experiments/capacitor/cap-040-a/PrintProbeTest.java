@@ -218,6 +218,49 @@ public class PrintProbeTest {
         fail("print job did not return terminal state");
     }
 
+    // Read geometry from the live DOM, inject touch through Android, assert committed product state.
+    private double[] resizeGeometry(android.app.Activity activity) throws Exception {
+        java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<String> value=new java.util.concurrent.atomic.AtomicReference<>();
+        int[] origin=new int[2];
+        inst.runOnMainSync(()->{
+            android.webkit.WebView web=((com.getcapacitor.BridgeActivity)activity).getBridge().getWebView();
+            web.getLocationOnScreen(origin);
+            web.evaluateJavascript("(()=>{const p=document.querySelector('[data-testid=placement-0]');const c=document.querySelector('[data-testid=resize-handle] circle');if(!p||!c)return null;const r=c.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,devicePixelRatio,Number(p.dataset.w),Number(p.dataset.h)];})()",v->{value.set(v);latch.countDown();});
+        });
+        assertTrue("resize geometry timeout",latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+        org.json.JSONArray data=new org.json.JSONArray(value.get());
+        return new double[]{origin[0]+data.getDouble(0)*data.getDouble(2),origin[1]+data.getDouble(1)*data.getDouble(2),data.getDouble(2),data.getDouble(3),data.getDouble(4)};
+    }
+    private void assertTouchResize(UiDevice device,android.app.Activity activity) throws Exception {
+        awaitDraftCommit(activity);
+        double[] before=resizeGeometry(activity);
+        capture(device,"editor-resize-before");
+        int x=(int)Math.round(before[0]),y=(int)Math.round(before[1]),delta=(int)Math.round(24*before[2]);
+        assertTrue("Android inward swipe failed",device.swipe(x,y,x-delta,y-delta,24));
+        device.waitForIdle();awaitDraftCommit(activity);
+        double[] smaller=resizeGeometry(activity);
+        assertTrue("touch did not reduce width",smaller[3]<before[3]-5);
+        assertEquals("aspect changed on shrink",before[4]/before[3],smaller[4]/smaller[3],0.001);
+        capture(device,"editor-resize-smaller");
+        x=(int)Math.round(smaller[0]);y=(int)Math.round(smaller[1]);
+        int grow=(int)Math.round(12*smaller[2]);
+        assertTrue("Android outward swipe failed",device.swipe(x,y,x+grow,y+grow,24));
+        device.waitForIdle();awaitDraftCommit(activity);
+        double[] larger=resizeGeometry(activity);
+        assertTrue("touch did not increase width",larger[3]>smaller[3]+5);
+        assertEquals("aspect changed on growth",before[4]/before[3],larger[4]/larger[3],0.001);
+        capture(device,"editor-resize-larger");
+        for(int i=0;i<2;i++){
+            UiObject2 undo=device.findObject(By.desc("Отменить действие"));
+            if(undo==null)undo=device.findObject(By.text("Отменить"));
+            assertNotNull("undo control missing",undo);undo.click();
+            device.waitForIdle();awaitDraftCommit(activity);
+            assertEquals("one undo must restore preceding gesture size",i==0?smaller[3]:before[3],resizeGeometry(activity)[3],0.01);
+        }
+        capture(device,"editor-resize-undone");
+    }
+
     @Test public void editorImportAndSystemSave() throws Exception {
         Intent launch=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         assertNotNull(launch);
@@ -231,6 +274,7 @@ public class PrintProbeTest {
             assertNotNull("editor import button absent",pick);pick.click();
             selectPickerFixture(device,"print-it-pattern.png");
             assertInitialSize(device);
+            assertTouchResize(device,activity);
             capture(device,"editor-sheet");
             awaitDraftCommit(activity);
             inst.runOnMainSync(activity::finish);
