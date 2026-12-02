@@ -252,9 +252,10 @@ public class PrintProbeTest {
         assertEquals("aspect changed on growth",before[4]/before[3],larger[4]/larger[3],0.001);
         capture(device,"editor-resize-larger");
         for(int i=0;i<2;i++){
-            UiObject2 undo=device.findObject(By.desc("Отменить действие"));
-            if(undo==null)undo=device.findObject(By.text("Отменить"));
-            assertNotNull("undo control missing",undo);undo.click();
+            UiObject2 undo=device.wait(Until.findObject(By.text("Отменить действие")),5000);
+            if(undo==null)undo=device.findObject(By.desc("Отменить действие"));
+            assertNotNull("undo control missing",undo);
+            assertTrue("undo control disabled",undo.isEnabled());undo.click();
             device.waitForIdle();awaitDraftCommit(activity);
             assertEquals("one undo must restore preceding gesture size",i==0?smaller[3]:before[3],resizeGeometry(activity)[3],0.01);
         }
