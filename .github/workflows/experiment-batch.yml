@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/probe-tools" --no-audit --no-fund typescript@5.9.3
+      - name: APK signing CLI tests
+        run: node --test scripts/sign-apk.test.mjs
       - name: Standalone TypeScript probes
         run: |
           export PATH="$RUNNER_TEMP/probe-tools/node_modules/.bin:$PATH"
@@ -60,6 +62,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: experiments/capacitor/cap-001-ci/package.json
       - name: Android SDK
         uses: android-actions/setup-android@v4.0.3
         with:
@@ -145,6 +149,26 @@ jobs:
           path: experiments/capacitor/cap-001-ci/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Verify real APK signing with an isolated synthetic key
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/print-it-signing-fixture"
+          mkdir -m 700 "$fixture"
+          export PRINT_IT_STORE_PASSWORD=synthetic-ci-fixture-only
+          export PRINT_IT_KEY_PASSWORD="$PRINT_IT_STORE_PASSWORD"
+          keytool -genkeypair -alias fixture -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI synthetic fixture" -keystore "$fixture/fixture.p12" -storetype PKCS12 -storepass:env PRINT_IT_STORE_PASSWORD -keypass:env PRINT_IT_KEY_PASSWORD -noprompt
+          digest="$(keytool -exportcert -alias fixture -keystore "$fixture/fixture.p12" -storepass:env PRINT_IT_STORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          input=android/app/build/outputs/apk/debug/app-debug.apk
+          cli="$GITHUB_WORKSPACE/scripts/sign-apk.mjs"
+          node "$cli" inspect "$input"
+          if node "$cli" sign "$input" "$fixture/rejected.apk" "$fixture/fixture.p12" fixture "$(printf '%064d' 0)"; then
+            echo 'Wrong certificate was accepted'; exit 1
+          fi
+          test ! -e "$fixture/rejected.apk"
+          node "$cli" sign "$input" "$fixture/first.apk" "$fixture/fixture.p12" fixture "$digest"
+          node "$cli" sign "$input" "$fixture/second.apk" "$fixture/fixture.p12" fixture "$digest"
+          rm -f "$fixture/fixture.p12"
       - name: Diagnose and prepare Android emulator acceleration
         id: acceleration
         run: |
@@ -161,7 +185,14 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash experiments/capacitor/cap-001-ci/run-native-probes.sh
+          script: |
+            bash experiments/capacitor/cap-001-ci/run-native-probes.sh
+            adb uninstall app.printit.smoke
+            adb install "$RUNNER_TEMP/print-it-signing-fixture/first.apk"
+            adb shell run-as app.printit.smoke sh -c "'echo synthetic-upgrade-sentinel > files-signing-sentinel'"
+            adb install -r "$RUNNER_TEMP/print-it-signing-fixture/second.apk"
+            test "$(adb shell run-as app.printit.smoke cat files-signing-sentinel | tr -d '\r')" = synthetic-upgrade-sentinel
+            echo 'PASS: signed APK update preserved private application data'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
